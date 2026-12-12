@@ -1,11 +1,14 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, Map, TransformRequestManager } from '@maplibre/maplibre-react-native';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui';
 import type { LngLat } from '@/domain/types';
 import { colors, radius, spacing } from '@/theme';
 import { boundsOf } from '@/utils/geo';
 import { ApexMapProps, IBERIA } from './types';
+import { configureMapRequests } from './offline';
 import { MAP_STYLE_URL } from './style';
+
+configureMapRequests({ TransformRequestManager });
 
 /** Mapa MapLibre GL Native (development build / produção). */
 export default function NativeMap({ lines = [], points = [], fitTo, height = 260, onPressCoord, hint }: ApexMapProps) {

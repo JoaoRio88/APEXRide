@@ -9,7 +9,8 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://qmlnexjpxggicfurvhcq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi",
-        "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de"
+        "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de",
+        "EXPO_PUBLIC_MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/dark"
       }
     },
     "preview": {
@@ -17,7 +18,8 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://qmlnexjpxggicfurvhcq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi",
-        "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de"
+        "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de",
+        "EXPO_PUBLIC_MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/dark"
       }
     },
     "production": {
@@ -25,7 +27,8 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://qmlnexjpxggicfurvhcq.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi",
-        "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de"
+        "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de",
+        "EXPO_PUBLIC_MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/dark"
       }
     }
   }

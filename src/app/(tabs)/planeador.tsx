@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { ApexMap, MapPoint } from '@/components/map/ApexMap';
 import { BorderAlert } from '@/components/planner/BorderAlert';
+import { OfflineRouteCard } from '@/components/planner/OfflineRouteCard';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
 import { WaypointList } from '@/components/planner/WaypointList';
@@ -204,6 +205,12 @@ export default function PlaneadorScreen() {
           ) : (
             <AppText color="textSecondary">Sem POIs de demonstração perto deste traçado.</AppText>
           )}
+
+          <SectionHeader title="Sem rede" hint="Guarda o mapa do percurso no telemóvel" />
+          <OfflineRouteCard
+            route={route}
+            routeName={`${waypoints[0]?.place.name ?? 'Origem'} → ${waypoints[waypoints.length - 1]?.place.name ?? 'Destino'}`}
+          />
 
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
             <GloveButton label="Exportar GPX" icon="download" variant="secondary" onPress={exportGpx} style={{ flex: 1 }} />

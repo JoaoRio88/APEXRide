@@ -4,6 +4,7 @@ import { useSession } from '@/api/auth';
 import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
+import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { AppText, Banner, Card, GloveButton, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
@@ -94,6 +95,9 @@ export default function PerfilScreen() {
           Fase 2: destacar oficinas oficiais {bike.brand} ao longo das rotas planeadas.
         </AppText>
       </Card>
+
+      <SectionHeader title="Mapas offline" hint="Guardados no telemóvel para rodar sem rede" />
+      <OfflineMapsCard />
 
       <SectionHeader title="Contacto de confiança" hint="Recebe um aviso quando terminas cada etapa" />
       <Card accent={contact.consentGiven ? colors.success : colors.border}>
