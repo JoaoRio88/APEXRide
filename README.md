@@ -7,7 +7,7 @@ App mobile (iOS e Android) de planeamento de viagens e comunidade motard: rotas 
 | Camada | Escolha | Porquê |
 | --- | --- | --- |
 | App | Expo SDK 58 + React Native + TypeScript, Expo Router | Um código para iOS/Android, builds na cloud (EAS), OTA updates |
-| Mapas | MapLibre GL Native (`@maplibre/maplibre-react-native` v11) + tiles OSM | Sem Google Maps, regiões offline com `OfflineManager` |
+| Mapas | MapLibre GL Native (`@maplibre/maplibre-react-native` v11) + OpenFreeMap (tiles OSM, grátis) | Sem Google Maps; mapa offline da rota em partes com `OfflineManager` |
 | Routing | Valhalla, perfil `motorcycle` | Perfil nativo de mota: `use_highways`, `use_tolls`, `use_trails` |
 | Backend | Supabase (PostgreSQL + PostGIS, Auth, Storage) | Queries geoespaciais e RLS sem servidor próprio |
 | Trocas | GPX 1.1 (importar/exportar) | Compatível com Garmin, TomTom, Calimoto, Kurviger |
@@ -48,7 +48,7 @@ src/
     rota/[id].tsx           Detalhe de rota mítica
   components/
     ui/                     Design system "Modo Luvas" (botões 56px+, toggles de linha inteira…)
-    map/                    ApexMap (MapLibre nativo ou esquemático), estilo e regiões offline
+    map/                    ApexMap (MapLibre nativo ou esquemático), estilo e mapas offline
     planner/                Pesquisa, lista de paragens, alerta de fronteira, etapas
   theme/                    Cores, espaçamento, alvos de toque, tipografia
   domain/types.ts           Tipos do domínio
