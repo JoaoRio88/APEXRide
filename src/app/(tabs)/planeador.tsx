@@ -13,7 +13,7 @@ import { poiCategoryLabel } from '@/data/mock/pois';
 import { routeToGpx } from '@/services/gpx';
 import { nearestPlace, poisAlongRoute } from '@/services/pois';
 import { planRoute } from '@/services/routing';
-import { shareGpx } from '@/services/share';
+import { shareGpx } from '@/platform/share';
 import { useAppState } from '@/state/AppState';
 import { colors, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';

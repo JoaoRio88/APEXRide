@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { AppText, Banner, Tag } from '@/components/ui';
 import { countryFlags, countryNames } from '@/data/mock/countries';
-import { regulationFor } from '@/data/mock/regulations';
+import { useRegulations } from '@/api/regulations';
 import type { PlannedRoute } from '@/domain/types';
 import { colors, spacing } from '@/theme';
 
@@ -10,6 +10,7 @@ import { colors, spacing } from '@/theme';
  * atravessado. Só aparece quando a rota cruza pelo menos uma fronteira.
  */
 export function BorderAlert({ route }: { route: PlannedRoute }) {
+  const regulations = useRegulations();
   if (!route.crossings.length) return null;
 
   const title = route.crossings
@@ -19,7 +20,7 @@ export function BorderAlert({ route }: { route: PlannedRoute }) {
   return (
     <Banner tone="warning" title={`Atravessas ${route.crossings.length === 1 ? 'uma fronteira' : `${route.crossings.length} fronteiras`}  ${title}`}>
       {route.countries.map((code) => {
-        const reg = regulationFor(code);
+        const reg = regulations.find((r) => r.country === code);
         if (!reg) return null;
         const mandatory = reg.items.filter((i) => i.level === 'obrigatorio');
         const recommended = reg.items.filter((i) => i.level === 'recomendado');

@@ -4,7 +4,8 @@ import { ApexMap } from '@/components/map/ApexMap';
 import { BorderAlert } from '@/components/planner/BorderAlert';
 import { StageList } from '@/components/planner/StageList';
 import { AppText, GloveButton, Metric, Screen, SectionHeader } from '@/components/ui';
-import { mythicById, mythicPlanned } from '@/services/mythic';
+import { useMythicRoutes } from '@/api/mythicRoutes';
+import { mythicPlanned } from '@/services/mythic';
 import { useAppState } from '@/state/AppState';
 import { colors, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
@@ -12,7 +13,7 @@ import { formatDuration, formatKm } from '@/utils/format';
 export default function MythicRouteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, dispatch } = useAppState();
-  const route = mythicById(id);
+  const route = useMythicRoutes().find((r) => r.id === id);
   if (!route) {
     return (
       <Screen title="Rota não encontrada">

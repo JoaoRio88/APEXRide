@@ -31,6 +31,14 @@ npx eas-cli@latest build --profile development --platform android   # ou ios
 
 No Expo Go e na web o componente `ApexMap` mostra automaticamente um mapa esquemático (pontos e traçados), para iterar na UI sem build nativa.
 
+## Ligar o Supabase
+
+1. Criar o projeto (região na Europa) e, no **SQL Editor**, correr por ordem os ficheiros de `supabase/migrations/` e depois `supabase/seed.sql`.
+2. Em **Authentication → Emails → Magic Link**, incluir `{{ .Token }}` no corpo do email (a app entra com código de 6 dígitos).
+3. Pôr em `.env.local` o `EXPO_PUBLIC_SUPABASE_URL` e a publishable/anon key em `EXPO_PUBLIC_SUPABASE_ANON_KEY`. A `service_role` nunca vai para a app.
+
+Sem estas variáveis a app corre em modo demonstração com os dados de `src/data/mock`. O `seed.sql` é gerado a partir desses dados (`npm run seed:generate`).
+
 ## Estrutura
 
 ```
@@ -44,6 +52,8 @@ src/
     planner/                Pesquisa, lista de paragens, alerta de fronteira, etapas
   theme/                    Cores, espaçamento, alvos de toque, tipografia
   domain/types.ts           Tipos do domínio
+  api/                      Supabase: sessão, rotas míticas, regulamentação, contacto de confiança
+  platform/                 Partilha de ficheiros (GPX)
   services/                 Lógica pura e testada: routing, fronteiras, POIs, Ideia de Café, GPX, segurança
   data/mock/                Dados realistas PT/ES (+FR/AD) enquanto o backend não está ligado
   state/                    Estado global leve e localização

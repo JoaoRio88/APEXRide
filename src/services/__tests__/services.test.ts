@@ -87,3 +87,11 @@ test('aviso de etapa só dispara depois de 3 min parado no destino', () => {
   );
   assert.equal(msg, 'Chegou a Bragança, está tudo bem, daqui a pouco liga.');
 });
+
+test('telefone normalizado para E.164', async () => {
+  const { toE164 } = await import('../../utils/phone');
+  assert.equal(toE164('912 345 678'), '+351912345678');
+  assert.equal(toE164('+34 600 11 22 33'), '+34600112233');
+  assert.equal(toE164('0033 6 12 34 56 78'), '+33612345678');
+  assert.equal(toE164('123'), null);
+});
