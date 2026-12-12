@@ -13,6 +13,7 @@ export default function ComunidadeScreen() {
   const { recording } = useRecording();
   const mine = routes.filter((r) => r.mine);
   const others = routes.filter((r) => !r.mine);
+  const pendingTotal = mine.reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
   const showDemo = source === 'exemplos' || others.length === 0;
 
   return (
@@ -30,6 +31,12 @@ export default function ComunidadeScreen() {
       ) : (
         <GloveButton label="Gravar uma volta" icon="radio-button-on" size="hero" onPress={() => router.push('/gravar')} />
       )}
+
+      {pendingTotal ? (
+        <Banner tone="warning" title={`${pendingTotal} ${pendingTotal === 1 ? 'pergunta nova' : 'perguntas novas'} nas tuas voltas`}>
+          <AppText color="textSecondary">Abre a volta para responder e decidir se a pergunta fica pública.</AppText>
+        </Banner>
+      ) : null}
 
       {mine.length ? (
         <>
