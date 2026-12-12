@@ -9,12 +9,14 @@ type Props<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel?: string;
+  /** Cor do chip ativo (laranja por defeito; azul para filtros de estrada). */
+  activeColor?: string;
 };
 
 /**
  * Seletor segmentado em "Modo Luvas" (substitui sliders finos, difíceis de usar com luvas).
  */
-export function ChipGroup<T extends string>({ options, value, onChange, accessibilityLabel }: Props<T>) {
+export function ChipGroup<T extends string>({ options, value, onChange, accessibilityLabel, activeColor = colors.primary }: Props<T>) {
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((o) => {
@@ -27,7 +29,7 @@ export function ChipGroup<T extends string>({ options, value, onChange, accessib
             onPress={() => onChange(o.value)}
             style={({ pressed }) => [
               styles.chip,
-              active ? styles.active : styles.inactive,
+              active ? { backgroundColor: activeColor, borderColor: activeColor, boxShadow: `0px 4px 16px ${activeColor}66` } : styles.inactive,
               { opacity: pressed ? 0.85 : 1 },
             ]}
           >
@@ -52,6 +54,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
   },
-  active: { backgroundColor: colors.primary, borderColor: colors.primary },
   inactive: { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
 });

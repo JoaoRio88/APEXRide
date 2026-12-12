@@ -1,18 +1,49 @@
-import { Camera, GeoJSONSource, Layer, Map, TransformRequestManager } from '@maplibre/maplibre-react-native';
+import { Camera, CameraRef, GeoJSONSource, Layer, Map, MapRef, TransformRequestManager } from '@maplibre/maplibre-react-native';
+import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText } from '@/components/ui';
+import { AppText, useScrollLock } from '@/components/ui';
 import type { LngLat } from '@/domain/types';
 import { colors, radius, spacing } from '@/theme';
 import { boundsOf } from '@/utils/geo';
-import { ApexMapProps, IBERIA } from './types';
+import { MapControls } from './MapControls';
 import { configureMapRequests } from './offline';
 import { MAP_STYLE_URL } from './style';
+import { IBERIA, NativeMapProps } from './types';
 
 configureMapRequests({ TransformRequestManager });
 
 /** Mapa MapLibre GL Native (development build / produção). */
-export default function NativeMap({ lines = [], points = [], fitTo, height = 260, onPressCoord, hint }: ApexMapProps) {
+export default function NativeMap({
+  lines = [],
+  points = [],
+  fitTo,
+  height = 260,
+  onPressCoord,
+  hint,
+  bleed,
+  badge,
+  expandable = true,
+  fullscreen,
+  onExpand,
+  onClose,
+}: NativeMapProps) {
+  // No Planeador o painel de baixo sobrepõe-se ~48px ao mapa: sobe as etiquetas.
+  const inset = bleed && !fullscreen ? spacing.xxxl + spacing.sm : 0;
   const bounds = fitTo && fitTo.length > 1 ? boundsOf(fitTo) : IBERIA;
+  const mapRef = useRef<MapRef>(null);
+  const cameraRef = useRef<CameraRef>(null);
+  const lockScroll = useScrollLock();
+
+  const zoomBy = async (delta: number) => {
+    try {
+      const z = (await mapRef.current?.getZoom()) ?? 6;
+      cameraRef.current?.zoomTo(Math.max(2, Math.min(18, z + delta)), { duration: 250 });
+    } catch {
+      // mapa ainda a carregar
+    }
+  };
+  const recenter = () =>
+    cameraRef.current?.fitBounds(bounds, { padding: { top: 48, bottom: 48 + inset, left: 48, right: 72 }, duration: 400 });
 
   const lineFc: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
@@ -32,20 +63,40 @@ export default function NativeMap({ lines = [], points = [], fitTo, height = 260
   };
 
   return (
-    <View style={[styles.box, { height }]}>
+    <View
+      style={[fullscreen ? styles.full : bleed ? styles.bleed : styles.box, !fullscreen && { height }]}
+      // Enquanto o dedo está no mapa, a lista não faz scroll (senão "rouba" o pinch e o arrastar).
+      onTouchStart={() => lockScroll(true)}
+      onTouchEnd={() => lockScroll(false)}
+      onTouchCancel={() => lockScroll(false)}
+    >
       <Map
+        ref={mapRef}
         style={StyleSheet.absoluteFill}
         mapStyle={MAP_STYLE_URL}
         attribution
+        attributionPosition={{ bottom: inset + 8, left: 8 }}
         logo={false}
         compass
+        dragPan
+        touchZoom
+        doubleTapZoom
+        touchRotate={false}
+        touchPitch={false}
         onPress={(e) => {
           const lngLat = e.nativeEvent.lngLat as LngLat;
           onPressCoord?.(lngLat);
         }}
       >
-        <Camera initialViewState={{ bounds, padding: { top: 40, bottom: 40, left: 40, right: 40 } }} />
+        <Camera ref={cameraRef} initialViewState={{ bounds, padding: { top: 48, bottom: 48 + inset, left: 48, right: 72 } }} />
         <GeoJSONSource id="apex-lines" data={lineFc}>
+          {/* brilho por baixo da linha, como nas maquetes */}
+          <Layer
+            id="apex-lines-glow"
+            type="line"
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': ['get', 'color'], 'line-width': ['+', ['get', 'width'], 10], 'line-opacity': 0.25, 'line-blur': 6 }}
+          />
           <Layer
             id="apex-lines-casing"
             type="line"
@@ -66,7 +117,7 @@ export default function NativeMap({ lines = [], points = [], fitTo, height = 260
             paint={{
               'circle-color': ['get', 'color'],
               'circle-radius': ['get', 'size'],
-              'circle-stroke-color': colors.background,
+              'circle-stroke-color': '#FFFFFF',
               'circle-stroke-width': 2,
             }}
           />
@@ -78,10 +129,30 @@ export default function NativeMap({ lines = [], points = [], fitTo, height = 260
           />
         </GeoJSONSource>
       </Map>
+
+      <MapControls
+        top={fullscreen ? spacing.xxxl + spacing.lg : spacing.sm}
+        buttons={[
+          ...(fullscreen && onClose ? [{ icon: 'close' as const, label: 'Fechar mapa', onPress: onClose }] : []),
+          { icon: 'add', label: 'Aproximar', onPress: () => zoomBy(1) },
+          { icon: 'remove', label: 'Afastar', onPress: () => zoomBy(-1) },
+          { icon: 'locate', label: 'Ver tudo', onPress: recenter },
+          ...(!fullscreen && expandable && onExpand ? [{ icon: 'expand' as const, label: 'Mapa em ecrã inteiro', onPress: onExpand }] : []),
+        ]}
+      />
+
       {hint ? (
-        <View pointerEvents="none" style={styles.badge}>
+        <View pointerEvents="none" style={[styles.hint, fullscreen && { top: spacing.xxxl + spacing.lg }]}>
           <AppText variant="caption" color="textSecondary">
             {hint}
+          </AppText>
+        </View>
+      ) : null}
+      {badge ? (
+        <View pointerEvents="none" style={[styles.badge, { bottom: spacing.xl + inset }]}>
+          <View style={styles.dot} />
+          <AppText variant="caption" style={{ color: colors.text, fontWeight: '700' }}>
+            {badge}
           </AppText>
         </View>
       ) : null}
@@ -91,13 +162,31 @@ export default function NativeMap({ lines = [], points = [], fitTo, height = 260
 
 const styles = StyleSheet.create({
   box: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
-  badge: {
+  bleed: { marginHorizontal: -spacing.lg, overflow: 'hidden' },
+  full: { flex: 1, backgroundColor: colors.background },
+  hint: {
     position: 'absolute',
     left: spacing.sm,
     top: spacing.sm,
+    maxWidth: '70%',
     backgroundColor: 'rgba(18,20,23,0.85)',
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
+  badge: {
+    position: 'absolute',
+    right: spacing.sm,
+    bottom: spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: 'rgba(18,20,23,0.9)',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success },
 });

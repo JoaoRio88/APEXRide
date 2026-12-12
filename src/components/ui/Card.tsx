@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, ViewStyle } from 'react-native';
-import { colors, radius, spacing } from '@/theme';
+import { colors, gradients, radius, shadows, spacing } from '@/theme';
 
 type Props = {
   children: ReactNode;
@@ -32,6 +32,8 @@ export function Card({ children, onPress, style, accent, accessibilityLabel }: P
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
+    backgroundImage: gradients.card,
+    boxShadow: shadows.card,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,

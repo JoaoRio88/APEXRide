@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import { ApexMap, MapPoint } from '@/components/map/ApexMap';
+import { listSavedPacks, routeOfflineKey } from '@/components/map/offline';
 import { BorderAlert } from '@/components/planner/BorderAlert';
 import { OfflineRouteCard } from '@/components/planner/OfflineRouteCard';
 import { RouteWeather } from '@/components/planner/RouteWeather';
@@ -20,7 +21,7 @@ import { shareGpx } from '@/platform/share';
 import { startTrip } from '@/api/tripRunner';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useAppState } from '@/state/AppState';
-import { colors, spacing } from '@/theme';
+import { colors, gradients, radius, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
 export default function PlaneadorScreen() {
@@ -30,6 +31,20 @@ export default function PlaneadorScreen() {
   const [tapNote, setTapNote] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const { trip: activeTrip } = useActiveTrip();
+  const [offlineSaved, setOfflineSaved] = useState(false);
+
+  // Etiqueta "Offline OK" no mapa quando o percurso já está guardado no telemóvel.
+  useEffect(() => {
+    if (!route) return setOfflineSaved(false);
+    const key = routeOfflineKey(route);
+    let alive = true;
+    listSavedPacks()
+      .then((packs) => alive && setOfflineSaved(packs.some((p) => p.routeKey === key && p.complete)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [route]);
 
   const townDots: MapPoint[] = places
     .filter((p) => !waypoints.some((w) => w.place.id === p.id))
@@ -103,64 +118,99 @@ export default function PlaneadorScreen() {
         lines={route ? [{ id: 'route', coords: route.geometry, color: colors.route, width: 6 }] : []}
         fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : undefined}
         onPressCoord={onMapPress}
-        height={360}
-        hint={tapNote ?? 'Toca numa cidade ou vila para a adicionar'}
+        height={440}
+        bleed
+        badge={offlineSaved ? 'Offline OK' : route ? 'Online' : undefined}
+        hint={tapNote ?? (route ? undefined : 'Toca numa cidade ou vila para a adicionar')}
       />
 
-      {route && waypoints.length > 1 ? (
-        <View style={{ gap: spacing.xs }}>
-          <AppText variant="h1" numberOfLines={2}>
-            {waypoints[0].place.name} → {waypoints[waypoints.length - 1].place.name}
-          </AppText>
-          <AppText variant="label" color="textSecondary">
-            {[
-              waypoints.length > 2 ? `Via ${waypoints.slice(1, -1).map((w) => w.place.name).join(', ')}` : null,
-              formatKm(route.distanceKm),
-              formatDuration(route.durationMin),
-              route.countries.map((c) => countryFlags[c]).join(' '),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </AppText>
-        </View>
-      ) : null}
+      <View style={styles.sheet}>
+        <View style={styles.handle} />
+        {route && waypoints.length > 1 ? (
+          <View style={{ gap: spacing.xs }}>
+            <AppText variant="h1" numberOfLines={2}>
+              {waypoints[0].place.name} → {waypoints[waypoints.length - 1].place.name}
+            </AppText>
+            <AppText variant="label" color="textSecondary">
+              {[
+                waypoints.length > 2 ? `Via ${waypoints.slice(1, -1).map((w) => w.place.name).join(', ')}` : null,
+                formatKm(route.distanceKm),
+                formatDuration(route.durationMin),
+                `${route.stages.length} ${route.stages.length === 1 ? 'etapa' : 'etapas'}`,
+                route.countries.map((c) => countryFlags[c]).join(' '),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </AppText>
+          </View>
+        ) : (
+          <View style={{ gap: spacing.xs }}>
+            <AppText variant="h2">Planeia a tua rota</AppText>
+            <AppText variant="label" color="textSecondary">
+              Pesquisa ou toca no mapa para juntar origem, paragens e destino.
+            </AppText>
+          </View>
+        )}
 
-      <WaypointList
-        waypoints={waypoints}
-        onRemove={(key) => dispatch({ type: 'removeWaypoint', key })}
-        onMove={(key, dir) => dispatch({ type: 'moveWaypoint', key, dir })}
-      />
+        <HScroll>
+          <PillToggle
+            icon="speedometer-outline"
+            label="Evitar autoestradas"
+            value={prefs.avoidMotorways}
+            onChange={(v) => dispatch({ type: 'setPref', key: 'avoidMotorways', value: v })}
+          />
+          <PillToggle
+            icon="cash-outline"
+            label="Sem portagens"
+            value={prefs.avoidTolls}
+            onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: v })}
+          />
+          <PillToggle
+            icon="git-merge-outline"
+            label="Estradas nacionais"
+            value={prefs.preferCurvy}
+            onChange={(v) => dispatch({ type: 'setPref', key: 'preferCurvy', value: v })}
+          />
+        </HScroll>
 
-      <HScroll>
-        <PillToggle
-          icon="speedometer-outline"
-          label="Evitar autoestradas"
-          value={prefs.avoidMotorways}
-          onChange={(v) => dispatch({ type: 'setPref', key: 'avoidMotorways', value: v })}
+        <WaypointList
+          waypoints={waypoints}
+          onRemove={(key) => dispatch({ type: 'removeWaypoint', key })}
+          onMove={(key, dir) => dispatch({ type: 'moveWaypoint', key, dir })}
         />
-        <PillToggle
-          icon="cash-outline"
-          label="Sem portagens"
-          value={prefs.avoidTolls}
-          onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: v })}
-        />
-        <PillToggle
-          icon="git-merge-outline"
-          label="Nacionais com curvas"
-          value={prefs.preferCurvy}
-          onChange={(v) => dispatch({ type: 'setPref', key: 'preferCurvy', value: v })}
-        />
-      </HScroll>
 
-      <GloveButton
-        label="Calcular rota"
-        icon="navigate"
-        size="hero"
-        onPress={calculate}
-        loading={loading}
-        disabled={waypoints.length < 2}
-        accessibilityHint="Precisa de pelo menos origem e destino"
-      />
+        <GloveButton
+          label={route ? 'Recalcular rota' : 'Calcular rota'}
+          icon="navigate"
+          size={route ? 'glove' : 'hero'}
+          variant={route ? 'outlineRoute' : 'primary'}
+          onPress={calculate}
+          loading={loading}
+          disabled={waypoints.length < 2}
+          accessibilityHint="Precisa de pelo menos origem e destino"
+        />
+
+        {route ? (
+          <>
+            <BorderAlert route={route} />
+            <GloveButton
+              label={notifying ? 'Iniciar etapa e ativar aviso' : 'Iniciar etapa'}
+              icon="arrow-forward"
+              size="hero"
+              variant="success"
+              loading={starting}
+              disabled={activeTrip?.status === 'ativa'}
+              onPress={begin}
+              accessibilityHint="Segue as etapas por GPS e avisa o contacto à chegada"
+            />
+            <AppText variant="caption" color="textSecondary" style={{ textAlign: 'center' }}>
+              {notifying
+                ? `Aviso de chegada automático enviado para: ${state.contact?.name || 'o teu contacto'} (WhatsApp e app)`
+                : 'Sem aviso de chegada: ativa-o em "Etapas" mais abaixo'}
+            </AppText>
+          </>
+        ) : null}
+      </View>
 
       {route ? (
         <>
@@ -184,7 +234,6 @@ export default function PlaneadorScreen() {
             </AppText>
           ) : null}
 
-          <BorderAlert route={route} />
 
           <SectionHeader title="Tempo na rota" hint="Previsão à hora prevista de passagem em cada etapa" />
           <RouteWeather route={route} />
@@ -234,23 +283,26 @@ export default function PlaneadorScreen() {
             <GloveButton label="Exportar GPX" icon="download" variant="secondary" onPress={exportGpx} style={{ flex: 1 }} />
             <GloveButton label="Limpar" icon="close" variant="ghost" onPress={() => dispatch({ type: 'clear' })} style={{ flex: 1 }} />
           </View>
-          <GloveButton
-            label={notifying ? 'Iniciar viagem e ativar aviso' : 'Iniciar viagem'}
-            icon="flag"
-            size="hero"
-            variant="success"
-            loading={starting}
-            disabled={activeTrip?.status === 'ativa'}
-            onPress={begin}
-            accessibilityHint="Segue as etapas por GPS e avisa o contacto à chegada"
-          />
-          <AppText variant="caption" color="textSecondary" style={{ textAlign: 'center' }}>
-            {notifying
-              ? `Aviso de chegada por WhatsApp e app para: ${state.contact?.name || 'o teu contacto'}`
-              : 'Sem aviso de chegada: ativa-o em "Etapas" acima'}
-          </AppText>
         </>
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  sheet: {
+    marginHorizontal: -spacing.lg,
+    marginTop: -spacing.xxxl,
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: spacing.lg,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.surface,
+    backgroundImage: gradients.sheet,
+    boxShadow: '0px -10px 30px rgba(0,0,0,0.45)',
+    borderTopWidth: 1,
+    borderColor: colors.border,
+  },
+  handle: { alignSelf: 'center', width: 48, height: 5, borderRadius: radius.pill, backgroundColor: '#3A3F48', marginBottom: spacing.xs },
+});

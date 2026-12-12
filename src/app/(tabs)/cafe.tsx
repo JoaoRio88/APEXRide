@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { RouteThumb } from '@/components/map/RouteThumb';
 import { AppText, Banner, Card, ChipGroup, GloveButton, Screen, Tag } from '@/components/ui';
 import { rideHistory } from '@/data/mock/community';
@@ -12,14 +12,23 @@ import { ANTI_REPEAT_DAYS, roadTypeProfile, suggestCafeRides, timeWindowRange } 
 import { nearestPlace } from '@/services/pois';
 import { useAppState } from '@/state/AppState';
 import { useCurrentLocation } from '@/state/useCurrentLocation';
-import { colors, spacing } from '@/theme';
+import { colors, gradients, radius, spacing, touch } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 import { wigglyLine } from '@/utils/geo';
 
 const WINDOWS: TimeWindow[] = ['30m', '1h', '1h30', '2h', '3h+'];
 const ROADS: RoadType[] = ['curvas', 'nacionais', 'rapido'];
+const roadTypeLabel: Record<RoadType, string> = { curvas: 'Estradas com curvas', nacionais: 'Nacionais / secundárias', rapido: 'Mais rápido' };
 /** Sugestões mostradas de cada vez; "Sortear outra" passa às seguintes. */
 const PAGE = 3;
+
+/** Destaque de demonstração por destino (estável), até haver avaliações reais. */
+const HIGHLIGHTS = ['Café & Vista Panorâmica', 'Miradouro & Esplanada', 'Café motard', 'Barragem & Café', 'Aldeia & Petiscos'];
+function demoHighlight(id: string) {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { score: (8 + (h % 17) / 10).toLocaleString('pt-PT', { minimumFractionDigits: 1 }), label: HIGHLIGHTS[h % HIGHLIGHTS.length] };
+}
 
 export default function CafeScreen() {
   const { coord, source } = useCurrentLocation();
@@ -68,26 +77,52 @@ export default function CafeScreen() {
   };
 
   return (
-    <Screen brand title="Ideia de Café" subtitle="Apetece-me dar um giro! Quanto tempo tens?">
+    <Screen brand title="Ideia de Café" subtitle="Apetece-me dar um giro!">
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Ionicons name="timer-outline" size={24} color={colors.text} />
-          <AppText variant="h3">{timeWindowRange[window].label} disponíveis</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={styles.timer}>
+            <Ionicons name="timer-outline" size={26} color={colors.primary} />
+          </View>
+          <View>
+            <AppText style={styles.big}>{timeWindowRange[window].label}</AppText>
+            <AppText variant="caption" color="textSecondary">
+              disponíveis para a volta
+            </AppText>
+          </View>
         </View>
-        <ChipGroup<TimeWindow>
-          accessibilityLabel="Tempo disponível"
-          value={window}
-          onChange={(v) => reset(() => setWindow(v))}
-          options={WINDOWS.map((w) => ({ value: w, label: timeWindowRange[w].label }))}
-        />
+        {/* Régua segmentada (sem slider fino): cada marca é um alvo de 56px. */}
+        <View style={styles.track} accessibilityRole="radiogroup" accessibilityLabel="Tempo disponível">
+          <View
+            pointerEvents="none"
+            style={[styles.fill, { width: `${((WINDOWS.indexOf(window) + 1) / WINDOWS.length) * 100}%` }]}
+          />
+          {WINDOWS.map((w) => {
+            const active = w === window;
+            return (
+              <Pressable
+                key={w}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={timeWindowRange[w].label}
+                onPress={() => reset(() => setWindow(w))}
+                style={styles.seg}
+              >
+                <AppText variant="label" style={{ color: active ? colors.onPrimary : colors.text, fontWeight: active ? '800' : '600' }}>
+                  {timeWindowRange[w].label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
         <AppText variant="label" color="textSecondary" style={{ marginTop: spacing.sm }}>
           Tipo de estrada
         </AppText>
         <ChipGroup<RoadType>
           accessibilityLabel="Tipo de estrada"
           value={roadType}
+          activeColor={colors.route}
           onChange={(v) => reset(() => setRoadType(v))}
-          options={ROADS.map((r) => ({ value: r, label: roadTypeProfile[r].label }))}
+          options={ROADS.map((r) => ({ value: r, label: roadTypeLabel[r] }))}
         />
         <AppText variant="caption" color="textMuted">
           Ida e volta a partir de {source === 'gps' ? 'onde estás' : 'Porto (demo, sem GPS)'}.
@@ -97,23 +132,30 @@ export default function CafeScreen() {
       {visible.length ? (
         visible.map((s) => {
           // Miniatura ilustrativa: ida por um lado, volta pelo outro.
+          const hl = demoHighlight(s.destination.id);
           const loop = [...wigglyLine(origin, s.destination.coord, 0.05, 0.5), ...wigglyLine(s.destination.coord, origin, 0.03, 1.5)];
           return (
             <Card key={s.destination.id}>
               <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                <RouteThumb coords={loop} width={104} height={104} />
-                <View style={{ flex: 1, gap: spacing.xs }}>
+                <View style={styles.thumb}>
+                  <RouteThumb coords={loop} width={112} height={112} />
+                </View>
+                <View style={{ flex: 1, gap: 6 }}>
                   <AppText variant="h3" numberOfLines={2}>
                     {countryFlags[s.destination.country]} {s.destination.name}
                   </AppText>
                   <AppText variant="caption" color="textSecondary">
-                    {formatDuration(s.roundTripMin / 2)} ida · {formatKm(s.roundTripKm)} ida e volta
+                    {formatDuration(s.roundTripMin / 2)} ida · {formatKm(s.roundTripKm)}
                   </AppText>
-                  <Tag label={roadTypeProfile[s.roadType].label} color={colors.success} />
+                  <Tag filled icon="star" label={`${hl.score} · ${hl.label}`} color={colors.success} />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                    <Tag label="Ida e volta" />
+                    <Tag label={roadTypeProfile[s.roadType].label} />
+                  </View>
                 </View>
               </View>
               <AppText color="textSecondary">{s.pitch}</AppText>
-              <GloveButton label="Ver rota / Ir" icon="arrow-forward" variant="ghost" onPress={() => openInPlanner(s)} />
+              <GloveButton label="Ver rota / Ir" icon="arrow-forward" variant="outlineRoute" onPress={() => openInPlanner(s)} />
             </Card>
           );
         })
@@ -139,3 +181,29 @@ export default function CafeScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  timer: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  big: { fontSize: 30, lineHeight: 34, fontWeight: '800', color: colors.text },
+  track: {
+    flexDirection: 'row',
+    minHeight: touch.glove,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+    marginTop: spacing.sm,
+  },
+  fill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: radius.pill,
+    backgroundImage: gradients.primary,
+    backgroundColor: colors.primary,
+  },
+  seg: { flex: 1, minHeight: touch.glove, alignItems: 'center', justifyContent: 'center' },
+  thumb: { borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border },
+});

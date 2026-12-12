@@ -5,21 +5,22 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useMythicRoutes } from '@/api/mythicRoutes';
 import { useRegulations } from '@/api/regulations';
 import { ApexMap, MapLine, MapPoint } from '@/components/map/ApexMap';
-import { RouteThumb } from '@/components/map/RouteThumb';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
-import { AppText, Card, ChipGroup, HScroll, IconButton, Screen, SectionHeader, Tag } from '@/components/ui';
+import { HeaderActions } from '@/components/HeaderActions';
+import { AppText, Card, ChipGroup, HScroll, Screen, SectionHeader } from '@/components/ui';
+import { MythicCard } from '@/components/explore/MythicCard';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { rideHistory } from '@/data/mock/community';
 import { countryFlags } from '@/data/mock/countries';
 import { poiCategoryLabel, pois } from '@/data/mock/pois';
-import type { MythicRoute, PoiCategory } from '@/domain/types';
+import type { PoiCategory } from '@/domain/types';
 import { suggestCafeRides } from '@/services/cafeIdea';
 import { mythicPlanned } from '@/services/mythic';
 import { useAppState } from '@/state/AppState';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useCurrentLocation } from '@/state/useCurrentLocation';
-import { colors, radius, spacing, touch } from '@/theme';
-import { formatKm } from '@/utils/format';
+import { colors, gradients, radius, shadows, spacing, touch } from '@/theme';
+
 
 type Filter = 'rotas' | PoiCategory;
 
@@ -31,7 +32,6 @@ const poiColor: Record<PoiCategory, string> = {
   oficina: colors.textSecondary,
 };
 
-const difficultyLabel: Record<MythicRoute['difficulty'], string> = { fácil: 'Fácil', média: 'Média', exigente: 'Exigente' };
 
 export default function ExplorarScreen() {
   const [filter, setFilter] = useState<Filter>('rotas');
@@ -61,14 +61,26 @@ export default function ExplorarScreen() {
   };
 
   return (
-    <Screen brand={{ right: <IconButton icon="person-circle-outline" label="Perfil" onPress={() => router.navigate('/perfil')} /> }}>
-      <PlaceSearch
-        placeholder="Para onde vamos hoje?"
-        onPick={(place) => {
-          dispatch({ type: 'addWaypoint', place });
-          router.navigate('/planeador');
-        }}
-      />
+    <Screen brand={{ right: <HeaderActions /> }}>
+      <View style={styles.searchRow}>
+        <View style={{ flex: 1 }}>
+          <PlaceSearch
+            placeholder="Para onde vamos hoje?"
+            onPick={(place) => {
+              dispatch({ type: 'addWaypoint', place });
+              router.navigate('/planeador');
+            }}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Preferências de rota"
+          onPress={() => router.navigate('/planeador')}
+          style={({ pressed }) => [styles.filterBtn, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="options-outline" size={26} color={colors.text} />
+        </Pressable>
+      </View>
 
       <Pressable
         accessibilityRole="button"
@@ -76,57 +88,40 @@ export default function ExplorarScreen() {
         onPress={() => router.navigate('/cafe')}
         style={({ pressed }) => [styles.hero, { opacity: pressed ? 0.9 : 1 }]}
       >
-        <Ionicons name="cafe" size={40} color={colors.onPrimary} />
+        <MaterialCommunityIcons name="motorbike" size={150} color="rgba(255,255,255,0.13)" style={styles.heroBike} />
+        <View style={styles.heroCup}>
+          <Ionicons name="cafe" size={34} color={colors.onPrimary} />
+        </View>
         <View style={{ flex: 1, gap: spacing.xs }}>
-          <AppText variant="h2" style={{ color: colors.onPrimary }}>
-            Ideia de Café
-          </AppText>
-          <AppText variant="label" style={{ color: 'rgba(255,255,255,0.9)' }}>
-            Voltas rápidas perto de ti · até 1h30
+          <AppText style={styles.heroTitle}>Ideia de Café</AppText>
+          <AppText variant="label" style={{ color: 'rgba(255,255,255,0.92)' }}>
+            Sugestões rápidas perto de ti · Até 1h30
           </AppText>
           <View style={styles.heroTag}>
-            <AppText variant="caption" style={{ color: colors.onPrimary }}>
-              {cafeCount} {cafeCount === 1 ? 'volta perto' : 'voltas perto'}
+            <AppText variant="caption" style={{ color: colors.onPrimary, fontWeight: '700' }}>
+              {cafeCount} {cafeCount === 1 ? 'rota perto' : 'rotas perto'}
             </AppText>
           </View>
         </View>
-        <MaterialCommunityIcons name="motorbike" size={84} color="rgba(255,255,255,0.18)" style={styles.heroBike} />
         <View style={styles.heroArrow}>
           <Ionicons name="arrow-forward" size={24} color={colors.primary} />
         </View>
       </Pressable>
 
       <HScroll>
-        <Shortcut label="Evitar portagens" icon="cash-outline" onPress={() => shortcut('avoidTolls')} />
-        <Shortcut label="Estradas com curvas" icon="git-merge-outline" onPress={() => shortcut('preferCurvy')} />
-        <Shortcut label="Regras por país" icon="shield-checkmark-outline" onPress={() => router.push('/regras')} />
+        <Shortcut label="Evitar Portagens" icon="cash-outline" onPress={() => shortcut('avoidTolls')} />
+        <Shortcut label="Estradas Cénicas" icon="image-outline" onPress={() => shortcut('preferCurvy')} />
+        <Shortcut label="Regras por País" icon="shield-checkmark-outline" onPress={() => router.push('/regras')} />
+        <Shortcut label="Oficinas BMW" icon="construct-outline" onPress={() => setFilter('oficina')} />
       </HScroll>
 
-      <SectionHeader title="Rotas Míticas" hint={`${mythicRoutes.length} rotas divididas por etapas`} />
+      <SectionHeader
+        title="Rotas Míticas"
+        action={{ label: `Ver todas (${mythicRoutes.length})`, onPress: () => router.push('/rotas') }}
+      />
       <HScroll>
         {mythicRoutes.map((r) => (
-          <Pressable
-            key={r.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Abrir ${r.name}`}
-            onPress={() => router.push({ pathname: '/rota/[id]', params: { id: r.id } })}
-            style={({ pressed }) => [styles.mythic, { opacity: pressed ? 0.85 : 1 }]}
-          >
-            <RouteThumb coords={mythicPlanned(r).geometry} width={248} height={132} />
-            <View style={{ padding: spacing.md, gap: spacing.xs }}>
-              <AppText variant="h3" numberOfLines={1}>
-                {r.name}
-              </AppText>
-              <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-                {formatKm(r.distanceKm)} · {r.countries.map((c) => countryFlags[c]).join(' ')} · {r.days} {r.days === 1 ? 'dia' : 'dias'}
-              </AppText>
-              <View style={styles.tags}>
-                <Tag label={`${r.stops.length - 1} etapas`} color={colors.route} />
-                <Tag label={difficultyLabel[r.difficulty]} color={r.difficulty === 'exigente' ? colors.warning : colors.textSecondary} />
-                {r.badgeId ? <Tag label="🏅 selo" color={colors.primary} /> : null}
-              </View>
-            </View>
-          </Pressable>
+          <MythicCard key={r.id} route={r} width={264} />
         ))}
       </HScroll>
 
@@ -151,6 +146,7 @@ export default function ExplorarScreen() {
           { value: 'cafe_motard', label: 'Cafés' },
           { value: 'combustivel', label: 'Combustível' },
           { value: 'turistico', label: poiCategoryLabel.turistico },
+          { value: 'oficina', label: 'Oficinas' },
         ]}
       />
     </Screen>
@@ -165,7 +161,7 @@ function Shortcut({ label, icon, onPress }: { label: string; icon: keyof typeof 
       onPress={onPress}
       style={({ pressed }) => [styles.shortcut, { opacity: pressed ? 0.8 : 1 }]}
     >
-      <Ionicons name={icon} size={20} color={colors.textSecondary} />
+      <Ionicons name={icon} size={20} color={colors.primary} />
       <AppText variant="label">{label}</AppText>
     </Pressable>
   );
@@ -186,63 +182,104 @@ function SafetyCard(props: {
     .flatMap((r) => r.items.filter((i) => i.level === 'obrigatorio' && i.kind === 'equipamento').map((i) => i.title));
   const unique = [...new Set(mandatory)].slice(0, 3);
 
+  const checklist = unique.length ? unique : ['Luvas CE', 'Colete refletor', 'Kit de primeiros socorros'];
+
   return (
     <Card
       onPress={() => router.navigate(tripActive ? '/viagem' : '/planeador')}
-      accent={tripActive ? colors.success : undefined}
+      accent={tripActive ? colors.success : colors.route}
       accessibilityLabel={tripActive ? 'Abrir viagem em curso' : 'Abrir o Planeador'}
     >
-      <AppText variant="caption" color="textSecondary">
-        {tripActive ? 'Viagem em curso' : from && to ? 'Próxima viagem' : 'Ainda sem viagem planeada'}
-      </AppText>
-      <AppText variant="h3">{from && to ? `${from} → ${to}` : 'Planeia a próxima volta'}</AppText>
-      {unique.length ? (
-        <View style={styles.tags}>
-          {unique.map((t) => (
-            <Tag key={t} label={t} color={colors.warning} />
-          ))}
+      <View style={styles.safetyTop}>
+        <View style={styles.safetyIcon}>
+          <Ionicons name={tripActive ? 'navigate' : 'map'} size={26} color={colors.route} />
         </View>
-      ) : null}
-      <AppText variant="caption" color="textSecondary">
-        <AppText variant="caption" style={{ fontWeight: '800', color: colors.text }}>
-          Aviso de chegada:{' '}
+        <View style={{ flex: 1 }}>
+          <AppText variant="caption" color="textSecondary">
+            {tripActive ? 'Viagem em curso' : 'Próxima viagem'}
+          </AppText>
+          <AppText variant="h3" numberOfLines={1}>
+            {from && to ? `${from} → ${to}` : 'Portugal → Espanha'}
+          </AppText>
+        </View>
+        <Ionicons name="chevron-forward" size={24} color={colors.textSecondary} />
+      </View>
+      {checklist.map((t) => (
+        <View key={t} style={styles.checkRow}>
+          <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+          <AppText variant="label">{t}</AppText>
+        </View>
+      ))}
+      <View style={styles.notifyRow}>
+        <Ionicons name="shield-checkmark" size={18} color={contactName ? colors.success : colors.textMuted} />
+        <AppText variant="caption" color="textSecondary" style={{ flex: 1 }}>
+          <AppText variant="caption" style={{ fontWeight: '800', color: colors.text }}>
+            Aviso automático:{' '}
+          </AppText>
+          {contactName ? `WhatsApp e app para ${contactName}, no fim de cada etapa` : 'configura um contacto de confiança no Perfil'}
         </AppText>
-        {contactName ? `WhatsApp e app para ${contactName}, no fim de cada etapa` : 'configura um contacto de confiança no Perfil'}
-      </AppText>
+      </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  searchRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  filterBtn: {
+    width: touch.glove,
+    height: touch.glove,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   hero: {
     backgroundColor: colors.primary,
-    borderRadius: radius.lg,
+    backgroundImage: gradients.primary,
+    boxShadow: shadows.glowPrimary,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     overflow: 'hidden',
-    minHeight: 120,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+    minHeight: 140,
+  },
+  heroTitle: { color: colors.onPrimary, fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.3 },
+  heroCup: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroTag: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  heroBike: { position: 'absolute', right: 64, bottom: -6 },
+  heroBike: { position: 'absolute', right: 40, bottom: -28 },
   heroArrow: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, backgroundColor: colors.onPrimary, alignItems: 'center', justifyContent: 'center' },
   shortcut: {
     minHeight: touch.glove,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(255,94,26,0.45)',
     backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  mythic: { width: 248, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  safetyTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  safetyIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.routeSoft, alignItems: 'center', justifyContent: 'center' },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  notifyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
 });

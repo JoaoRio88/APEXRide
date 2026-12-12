@@ -2,6 +2,7 @@ export { colors, palette } from './colors';
 export type { ColorToken } from './colors';
 export { spacing, radius, touch } from './spacing';
 export { typography } from './typography';
+export { gradients, shadows } from './effects';
 export type { TypographyVariant } from './typography';
 
 import { colors } from './colors';

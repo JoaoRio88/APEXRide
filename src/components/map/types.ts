@@ -12,7 +12,16 @@ export type ApexMapProps = {
   onPressCoord?: (coord: LngLat) => void;
   /** Texto curto mostrado por cima do mapa (ex.: "Toca numa vila para a adicionar"). */
   hint?: string;
+  /** Sem cantos nem margens laterais (mapa de ponta a ponta, como no Planeador). */
+  bleed?: boolean;
+  /** Mostra o botão para abrir o mapa em ecrã inteiro (por defeito: sim). */
+  expandable?: boolean;
+  /** Etiqueta no canto inferior direito (ex.: "Offline · Europa"). */
+  badge?: string;
 };
+
+/** Props internas do mapa nativo. */
+export type NativeMapProps = ApexMapProps & { fullscreen?: boolean; onExpand?: () => void; onClose?: () => void };
 
 /** Enquadramento por defeito: Península Ibérica + sudoeste de França. */
 export const IBERIA: [number, number, number, number] = [-9.8, 36.6, 1.9, 44.0];
