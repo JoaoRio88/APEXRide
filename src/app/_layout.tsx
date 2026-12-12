@@ -27,6 +27,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="rota/[id]" options={{ title: 'Rota mítica' }} />
           <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+          <Stack.Screen name="regras" options={{ title: 'Regras por país' }} />
           <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
       </AppStateProvider>

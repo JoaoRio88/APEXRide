@@ -8,7 +8,7 @@ import { OfflineRouteCard } from '@/components/planner/OfflineRouteCard';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
 import { WaypointList } from '@/components/planner/WaypointList';
-import { AppText, Card, GloveButton, Metric, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
+import { AppText, Card, GloveButton, HScroll, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import { poiCategoryLabel } from '@/data/mock/pois';
@@ -43,6 +43,7 @@ export default function PlaneadorScreen() {
   }));
   const points = [...townDots, ...waypointPoints];
 
+  const notifying = state.notifyPerStage && !!state.contact?.consentGiven;
   const along = useMemo(() => (route ? poisAlongRoute(route.geometry, 12) : []), [route]);
 
   const onMapPress = (coord: [number, number]) => {
@@ -87,7 +88,7 @@ export default function PlaneadorScreen() {
   };
 
   return (
-    <Screen title="Planeador" subtitle="Origem, paragens e destino — por pesquisa ou toque no mapa">
+    <Screen brand={{ subtitle: 'Planeador de rota · Mapas offline' }}>
       {activeTrip?.status === 'ativa' ? (
         <GloveButton label="Voltar à viagem em curso" icon="navigate-circle" variant="success" onPress={() => router.push('/viagem')} />
       ) : null}
@@ -101,9 +102,27 @@ export default function PlaneadorScreen() {
         lines={route ? [{ id: 'route', coords: route.geometry, color: colors.route, width: 6 }] : []}
         fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : undefined}
         onPressCoord={onMapPress}
-        height={300}
+        height={360}
         hint={tapNote ?? 'Toca numa cidade ou vila para a adicionar'}
       />
+
+      {route && waypoints.length > 1 ? (
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="h1" numberOfLines={2}>
+            {waypoints[0].place.name} → {waypoints[waypoints.length - 1].place.name}
+          </AppText>
+          <AppText variant="label" color="textSecondary">
+            {[
+              waypoints.length > 2 ? `Via ${waypoints.slice(1, -1).map((w) => w.place.name).join(', ')}` : null,
+              formatKm(route.distanceKm),
+              formatDuration(route.durationMin),
+              route.countries.map((c) => countryFlags[c]).join(' '),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </AppText>
+        </View>
+      ) : null}
 
       <WaypointList
         waypoints={waypoints}
@@ -111,26 +130,26 @@ export default function PlaneadorScreen() {
         onMove={(key, dir) => dispatch({ type: 'moveWaypoint', key, dir })}
       />
 
-      <SectionHeader title="Tipo de estrada" />
-      <ToggleRow
-        icon="speedometer"
-        label="Evitar autoestradas"
-        value={prefs.avoidMotorways}
-        onChange={(v) => dispatch({ type: 'setPref', key: 'avoidMotorways', value: v })}
-      />
-      <ToggleRow
-        icon="cash"
-        label="Evitar portagens"
-        value={prefs.avoidTolls}
-        onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: v })}
-      />
-      <ToggleRow
-        icon="git-merge"
-        label="Preferir nacionais com curvas"
-        description="Secundárias e nacionais, mesmo que demore mais"
-        value={prefs.preferCurvy}
-        onChange={(v) => dispatch({ type: 'setPref', key: 'preferCurvy', value: v })}
-      />
+      <HScroll>
+        <PillToggle
+          icon="speedometer-outline"
+          label="Evitar autoestradas"
+          value={prefs.avoidMotorways}
+          onChange={(v) => dispatch({ type: 'setPref', key: 'avoidMotorways', value: v })}
+        />
+        <PillToggle
+          icon="cash-outline"
+          label="Sem portagens"
+          value={prefs.avoidTolls}
+          onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: v })}
+        />
+        <PillToggle
+          icon="git-merge-outline"
+          label="Nacionais com curvas"
+          value={prefs.preferCurvy}
+          onChange={(v) => dispatch({ type: 'setPref', key: 'preferCurvy', value: v })}
+        />
+      </HScroll>
 
       <GloveButton
         label="Calcular rota"
@@ -144,11 +163,6 @@ export default function PlaneadorScreen() {
 
       {route ? (
         <>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Metric value={formatKm(route.distanceKm)} label="distância" color={colors.route} />
-            <Metric value={formatDuration(route.durationMin)} label="a rodar" />
-            <Metric value={route.countries.map((c) => countryFlags[c]).join('')} label={`${route.countries.length} ${route.countries.length === 1 ? 'país' : 'países'}`} />
-          </View>
           {route.engine === 'mock' ? (
             <AppText variant="caption" color="textMuted">
               Sem ligação ao motor de rotas: distância e tempo estimados.
@@ -178,7 +192,7 @@ export default function PlaneadorScreen() {
             description={
               state.contact?.consentGiven
                 ? `${state.contact.name || 'O teu contacto'} recebe uma mensagem quando terminas cada etapa`
-                : 'Configura e autoriza o contacto em Perfil & Garagem'
+                : 'Configura e autoriza o contacto no Perfil'
             }
             value={state.notifyPerStage}
             onChange={(v) => dispatch({ type: 'setNotifyPerStage', value: v })}
@@ -217,7 +231,7 @@ export default function PlaneadorScreen() {
             <GloveButton label="Limpar" icon="close" variant="ghost" onPress={() => dispatch({ type: 'clear' })} style={{ flex: 1 }} />
           </View>
           <GloveButton
-            label="Iniciar viagem"
+            label={notifying ? 'Iniciar viagem e ativar aviso' : 'Iniciar viagem'}
             icon="flag"
             size="hero"
             variant="success"
@@ -226,6 +240,11 @@ export default function PlaneadorScreen() {
             onPress={begin}
             accessibilityHint="Segue as etapas por GPS e avisa o contacto à chegada"
           />
+          <AppText variant="caption" color="textSecondary" style={{ textAlign: 'center' }}>
+            {notifying
+              ? `Aviso de chegada por WhatsApp e app para: ${state.contact?.name || 'o teu contacto'}`
+              : 'Sem aviso de chegada: ativa-o em "Etapas" acima'}
+          </AppText>
         </>
       ) : null}
     </Screen>
