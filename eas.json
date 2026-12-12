@@ -11,6 +11,9 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi",
         "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de",
         "EXPO_PUBLIC_MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/dark"
+      },
+      "android": {
+        "image": "latest"
       }
     },
     "preview": {
@@ -20,6 +23,11 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi",
         "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de",
         "EXPO_PUBLIC_MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/dark"
+      },
+      "channel": "preview",
+      "android": {
+        "buildType": "apk",
+        "image": "latest"
       }
     },
     "production": {
@@ -29,6 +37,10 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi",
         "EXPO_PUBLIC_VALHALLA_URL": "https://valhalla1.openstreetmap.de",
         "EXPO_PUBLIC_MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/dark"
+      },
+      "channel": "production",
+      "android": {
+        "image": "latest"
       }
     }
   }

@@ -32,6 +32,7 @@ export default function RootLayout() {
           <Stack.Screen name="volta/[id]" options={{ title: 'Volta' }} />
           <Stack.Screen name="regras" options={{ title: 'Regras por país' }} />
           <Stack.Screen name="rotas" options={{ title: 'Rotas míticas' }} />
+          <Stack.Screen name="perfil-editar" options={{ title: 'O meu perfil' }} />
           <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
         <IntroSplash />

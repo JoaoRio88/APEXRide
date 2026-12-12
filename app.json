@@ -43,6 +43,14 @@
         {
           "color": "#FF5E1A"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "A APEXRide usa as tuas fotos para a imagem de perfil e da tua mota.",
+          "cameraPermission": "A APEXRide usa a câmara para tirares a foto de perfil e da tua mota.",
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "apexride",
@@ -56,6 +64,14 @@
       "eas": {
         "projectId": "353f9895-8234-4423-89a6-1e8ca41a22f0"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/353f9895-8234-4423-89a6-1e8ca41a22f0",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

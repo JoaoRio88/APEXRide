@@ -12,7 +12,7 @@ on conflict (code) do update set name_pt = excluded.name_pt;
 
 -- Geometrias dos países: importar Natural Earth — ver docs/ARQUITETURA.md.
 
-insert into brands (name) values ('BMW'), ('Honda'), ('Yamaha'), ('Kawasaki'), ('Suzuki'), ('KTM'), ('Ducati'), ('Triumph'), ('Harley-Davidson'), ('Royal Enfield')
+insert into brands (name) values ('Aprilia'), ('Benelli'), ('Beta'), ('Bimota'), ('BMW'), ('Brixton'), ('CFMoto'), ('Ducati'), ('Fantic'), ('GasGas'), ('Harley-Davidson'), ('Honda'), ('Husqvarna'), ('Hyosung'), ('Indian'), ('Kawasaki'), ('Keeway'), ('KTM'), ('Kymco'), ('Macbor'), ('Moto Guzzi'), ('Moto Morini'), ('MV Agusta'), ('Peugeot'), ('Piaggio'), ('Royal Enfield'), ('Sherco'), ('Suzuki'), ('SWM'), ('SYM'), ('Triumph'), ('Voge'), ('Yamaha'), ('Zero Motorcycles'), ('Zontes'), ('Outra')
 on conflict (name) do nothing;
 
 insert into badges (id, name, description, octanas_reward) values
