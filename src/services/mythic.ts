@@ -1,4 +1,3 @@
-import { mythicRoutes } from '../data/mock/mythicRoutes';
 import type { MythicRoute, PlannedRoute } from '../domain/types';
 import { buildMockRoute } from './routing/mockRouter';
 
@@ -13,5 +12,3 @@ export function mythicPlanned(route: MythicRoute): PlannedRoute {
   }
   return r;
 }
-
-export const mythicById = (id: string) => mythicRoutes.find((r) => r.id === id);

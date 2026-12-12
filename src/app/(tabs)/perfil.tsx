@@ -1,6 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
+import { useSession } from '@/api/auth';
+import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
+import { AccountCard } from '@/components/profile/AccountCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppText, Banner, Card, ChipGroup, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
+import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
 import { useAppState } from '@/state/AppState';
 import { placeById } from '@/data/mock/places';
@@ -19,10 +23,39 @@ const badges = [
 export default function PerfilScreen() {
   const { state, dispatch } = useAppState();
   const contact = state.contact!;
-  const set = (patch: Partial<TrustedContact>) => dispatch({ type: 'setContact', contact: { ...contact, ...patch } });
+  const set = (patch: Partial<TrustedContact>) => {
+    setSaved(null);
+    dispatch({ type: 'setContact', contact: { ...contact, ...patch } });
+  };
+  const { session } = useSession();
+  const userId = session?.user.id;
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  // Carrega o contacto guardado quando há sessão.
+  useEffect(() => {
+    if (!userId) return;
+    loadSafetyContact(userId)
+      .then((c) => c && dispatch({ type: 'setContact', contact: c }))
+      .catch((e) => console.warn('[perfil] contacto', e));
+  }, [userId, dispatch]);
+
+  const save = async () => {
+    if (!userId) return;
+    setSaving(true);
+    try {
+      await saveSafetyContact(userId, contact);
+      setSaved('Contacto guardado.');
+    } catch (e) {
+      setSaved(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <Screen title="Perfil & Garagem" subtitle={`Nível: ${stats.level}`}>
+      <AccountCard />
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Metric value={(stats.km / 1000).toFixed(1).replace('.', ',')} label="mil km percorridos" color={colors.route} />
         <Metric value={String(stats.countries)} label="países" />
@@ -89,6 +122,14 @@ export default function PerfilScreen() {
           />
         </View>
       </Card>
+      {userId ? (
+        <GloveButton label="Guardar contacto" icon="save" variant="success" loading={saving} onPress={save} />
+      ) : null}
+      {saved ? (
+        <AppText variant="caption" color={saved === 'Contacto guardado.' ? 'success' : 'warning'}>
+          {saved}
+        </AppText>
+      ) : null}
       {contact.consentGiven && !contact.phone ? (
         <Banner tone="warning" title="Falta o número do contacto" />
       ) : null}

@@ -5,9 +5,9 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApexMap, MapLine, MapPoint } from '@/components/map/ApexMap';
 import { AppText, Card, ChipGroup, Screen, SectionHeader, Tag } from '@/components/ui';
+import { useMythicRoutes } from '@/api/mythicRoutes';
 import { communityRoutes } from '@/data/mock/community';
 import { countryFlags } from '@/data/mock/countries';
-import { mythicRoutes } from '@/data/mock/mythicRoutes';
 import { poiCategoryLabel, pois } from '@/data/mock/pois';
 import type { PoiCategory } from '@/domain/types';
 import { mythicPlanned } from '@/services/mythic';
@@ -28,6 +28,7 @@ const surfaceColor = { excelente: colors.success, bom: colors.route, irregular: 
 
 export default function ExplorarScreen() {
   const [filter, setFilter] = useState<Filter>('rotas');
+  const mythicRoutes = useMythicRoutes();
 
   const { lines, points } = useMemo(() => {
     const lines: MapLine[] = mythicRoutes.map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.route, width: 4 }));
@@ -36,7 +37,7 @@ export default function ExplorarScreen() {
         ? communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 }))
         : pois.filter((p) => p.category === filter).map((p) => ({ id: p.id, coord: p.coord, color: poiColor[p.category], label: p.name, size: 16 }));
     return { lines, points };
-  }, [filter]);
+  }, [filter, mythicRoutes]);
 
   return (
     <Screen>
