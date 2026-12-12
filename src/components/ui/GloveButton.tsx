@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, ViewStyle } from 'react
 import { colors, gradients, radius, shadows, spacing, touch, typography } from '@/theme';
 import { AppText } from './AppText';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'success' | 'warning' | 'outlineRoute';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'success' | 'warning' | 'outlineRoute' | 'danger';
 type Size = 'glove' | 'hero';
 
 type Props = {
@@ -26,6 +26,7 @@ const variantStyles: Record<Variant, { bg: string; fg: string; border?: string }
   success: { bg: colors.success, fg: '#04140E' },
   warning: { bg: colors.warning, fg: colors.onWarning },
   outlineRoute: { bg: colors.routeSoft, fg: '#5B9BFF', border: colors.route },
+  danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
 };
 
 const variantEffects: Partial<Record<Variant, object>> = {

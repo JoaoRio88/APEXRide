@@ -13,13 +13,22 @@ type Row = {
 
 export async function loadSafetyContact(userId: string): Promise<TrustedContact | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase
-    .from('safety_contacts')
-    .select('id, name, phone_e164, contact_user_id, message_template, consent_given_at')
-    .eq('user_id', userId)
-    .eq('active', true)
-    .maybeSingle<Row>();
-  if (error) throw error;
+  // O nome e o telemóvel estão encriptados na base de dados: só esta função os devolve, ao dono.
+  const res = await supabase.rpc('my_safety_contact');
+  let data: Row | null;
+  if (!res.error) {
+    data = ((res.data as Row[] | null) ?? [])[0] ?? null;
+  } else {
+    // Base de dados ainda sem a migração de privacidade: leitura direta, como antes.
+    const old = await supabase
+      .from('safety_contacts')
+      .select('id, name, phone_e164, contact_user_id, message_template, consent_given_at')
+      .eq('user_id', userId)
+      .eq('active', true)
+      .maybeSingle<Row>();
+    if (old.error) throw old.error;
+    data = old.data;
+  }
   if (!data) return null;
   let linkedName: string | null = null;
   if (data.contact_user_id) {
