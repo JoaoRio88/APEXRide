@@ -27,12 +27,14 @@ export function buildValhallaRequest(points: Place[], prefs: RoadPreferences) {
     },
     units: 'kilometers' as const,
     language: 'pt-PT',
-    directions_type: 'maneuvers' as const,
+    // Sem instruções de manobra por agora: resposta mais leve (a navegação curva-a-curva vem depois).
+    directions_type: 'none' as const,
   };
 }
 
-type ValhallaLeg = { shape: string; summary: { length: number; time: number } };
-type ValhallaResponse = { trip: { legs: ValhallaLeg[]; summary: { length: number; time: number } } };
+type Summary = { length: number; time: number; has_toll?: boolean; has_highway?: boolean };
+type ValhallaLeg = { shape: string; summary: Summary };
+export type ValhallaResponse = { trip: { legs: ValhallaLeg[]; summary: Summary } };
 
 export function parseValhallaResponse(
   json: ValhallaResponse,
@@ -59,23 +61,53 @@ export function parseValhallaResponse(
     crossings,
     preferences: prefs,
     engine: 'valhalla',
+    hasTolls: !!json.trip.summary.has_toll,
+    hasHighways: !!json.trip.summary.has_highway,
   };
 }
 
-export function createValhallaRouter(baseUrl: string, timeoutMs = 15000): RoutingEngine {
+/**
+ * Regras do servidor público do FOSSGIS (valhalla1.openstreetmap.de): no máximo 1 pedido
+ * por segundo, User-Agent que identifique a app e atribuição ao OpenStreetMap.
+ * Ref.: https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/
+ */
+export const MIN_INTERVAL_MS = 1100;
+export const USER_AGENT = 'APEXRide/1.0 (app de planeamento de viagens de mota)';
+
+/** Garante um intervalo mínimo entre pedidos (fila simples). */
+export function createThrottle(minIntervalMs: number, now: () => number = Date.now, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
+  let next = 0;
+  return async () => {
+    const t = now();
+    const wait = Math.max(0, next - t);
+    next = Math.max(t, next) + minIntervalMs;
+    if (wait > 0) await sleep(wait);
+  };
+}
+
+export function createValhallaRouter(baseUrl: string, timeoutMs = 20000): RoutingEngine {
+  const throttle = createThrottle(MIN_INTERVAL_MS);
+  const cache = new Map<string, PlannedRoute>();
   return {
     async route(points, prefs) {
+      const body = JSON.stringify(buildValhallaRequest(points, prefs));
+      const hit = cache.get(body);
+      if (hit) return hit;
+      await throttle();
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(`${baseUrl.replace(/\/$/, '')}/route`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildValhallaRequest(points, prefs)),
+          headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
+          body,
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`Valhalla respondeu ${res.status}`);
-        return parseValhallaResponse((await res.json()) as ValhallaResponse, points, prefs);
+        if (!res.ok) throw new Error(`Valhalla respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        const route = parseValhallaResponse((await res.json()) as ValhallaResponse, points, prefs);
+        if (cache.size > 30) cache.delete(cache.keys().next().value as string);
+        cache.set(body, route);
+        return route;
       } finally {
         clearTimeout(timer);
       }
