@@ -3,6 +3,7 @@
  * Uso: npm run seed:generate
  */
 import { writeFileSync } from 'node:fs';
+import { bikeBrands } from '../src/data/motorcycles';
 import { countryNames } from '../src/data/mock/countries';
 import { mythicRoutes } from '../src/data/mock/mythicRoutes';
 import { pois } from '../src/data/mock/pois';
@@ -20,7 +21,7 @@ const badges = [
   ['cruzador-fronteiras', 'Cruzador de Fronteiras', 'Atravessou três ou mais países numa só viagem.', 150],
 ] as const;
 
-const brands = ['BMW', 'Honda', 'Yamaha', 'Kawasaki', 'Suzuki', 'KTM', 'Ducati', 'Triumph', 'Harley-Davidson', 'Royal Enfield'];
+const brands = [...bikeBrands, 'Outra'];
 
 const out: string[] = [];
 out.push(`-- GERADO por tools/generate-seed.ts a partir de src/data/mock — não editar à mão.

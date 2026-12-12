@@ -1,0 +1,18 @@
+# Sempre que há alterações no main, envia uma atualização automática (OTA) para
+# os telemóveis com o APK de teste ("preview"). A app descarrega-a ao abrir.
+# Só chega aos APKs com o mesmo código nativo (runtimeVersion: fingerprint);
+# quando o nativo muda é preciso um APK novo ("Build from GitHub" no expo.dev).
+name: Atualizar app (Android)
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  atualizar:
+    name: Enviar atualização
+    type: update
+    params:
+      channel: preview
+      platform: android
+      message: ${{ github.commit_message }}

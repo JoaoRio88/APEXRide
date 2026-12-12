@@ -4,6 +4,9 @@ import { useMythicRoutes } from '@/api/mythicRoutes';
 import { ApexMap } from '@/components/map/ApexMap';
 import { mythicPlanned } from '@/services/mythic';
 import { useSession } from '@/api/auth';
+import { useMyProfile } from '@/api/profile';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
 import { HeaderActions } from '@/components/HeaderActions';
 import { AccountCard } from '@/components/profile/AccountCard';
@@ -20,7 +23,7 @@ import { colors, gradients, radius, shadows, spacing, touch, typography } from '
 
 /** Dados mock do perfil (substituídos pelo Supabase). */
 const stats = { km: 18420, countries: 4, routes: 37, octanas: 1260, level: 'Road Captain', levelNumber: 12 };
-const bike = { brand: 'BMW', model: 'R 1300 GS', year: 2024, km: 21350, serviceEveryKm: 10000, nextServiceInKm: 1200 };
+const demoBike = { brand: 'BMW', model: 'R 1300 GS', year: 2024 as number | null, km: 21350 as number | null, serviceEveryKm: 10000, nextServiceInKm: 1200 };
 /** Rotas míticas já feitas (desenhadas no "Meu mapa de rotas"). */
 const riddenMythic = ['n2', 'n222', 'rota-norte'];
 type Badge = { id: string; name: string; detail: string; icon: ComponentProps<typeof MaterialCommunityIcons>['name']; earned: boolean; progress?: number };
@@ -57,7 +60,13 @@ export default function PerfilScreen() {
   }, [userId, dispatch]);
 
   const [showDealers, setShowDealers] = useState(false);
-  const riderName = session?.user.email?.split('@')[0] ?? 'Motard';
+  const profile = useMyProfile(userId);
+  const riderName = profile.displayName || session?.user.email?.split('@')[0] || 'Motard';
+  const hasBike = !!profile.bike;
+  const bike = profile.bike
+    ? { ...demoBike, brand: profile.bike.brand, model: profile.bike.model, year: profile.bike.year, km: profile.bike.km }
+    : demoBike;
+  const bikePhotoSrc = profile.bike ? (profile.bike.photoUrl ? { uri: profile.bike.photoUrl, page: '', credit: '' } : null) : bikePhoto;
   const mythic = useMythicRoutes();
   const riddenLines = useMemo(
     () =>
@@ -88,7 +97,11 @@ export default function PerfilScreen() {
         <View style={styles.rider}>
           <View style={styles.avatarRing}>
             <View style={styles.avatar}>
-              <AppText style={styles.avatarText}>{riderName.slice(0, 1).toUpperCase()}</AppText>
+              {profile.avatarUrl ? (
+                <Image source={{ uri: profile.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              ) : (
+                <AppText style={styles.avatarText}>{riderName.slice(0, 1).toUpperCase()}</AppText>
+              )}
             </View>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -106,6 +119,12 @@ export default function PerfilScreen() {
             </AppText>
           </View>
         </View>
+        <GloveButton
+          label={profile.displayName || hasBike ? 'Editar perfil e mota' : 'Criar o meu perfil'}
+          icon="create-outline"
+          variant={profile.displayName || hasBike ? 'secondary' : 'primary'}
+          onPress={() => router.push('/perfil-editar')}
+        />
         <AppText variant="h3" style={{ marginTop: spacing.sm }}>
           O meu mapa de rotas
         </AppText>
@@ -119,7 +138,7 @@ export default function PerfilScreen() {
 
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         <Photo
-          photo={bikePhoto}
+          photo={bikePhotoSrc}
           height={180}
           shade
           fallback={
@@ -136,7 +155,7 @@ export default function PerfilScreen() {
               {bike.brand} {bike.model}
             </AppText>
             <AppText variant="caption" style={{ color: 'rgba(255,255,255,0.85)' }}>
-              {bike.year} · {bike.km.toLocaleString('pt-PT')} km
+              {[bike.year, bike.km != null ? `${bike.km.toLocaleString('pt-PT')} km` : null, hasBike ? null : 'exemplo'].filter(Boolean).join(' · ')}
             </AppText>
           </View>
         </Photo>
@@ -296,7 +315,7 @@ function StatPill({ icon, value, label }: { icon: ComponentProps<typeof Ionicons
 const styles = StyleSheet.create({
   rider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatarRing: { width: 80, height: 80, borderRadius: 40, padding: 3, backgroundImage: gradients.primary, backgroundColor: colors.primary, boxShadow: shadows.glowPrimary },
-  avatar: { flex: 1, borderRadius: 40, backgroundColor: '#2A2E35', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.surface },
+  avatar: { flex: 1, borderRadius: 40, overflow: 'hidden', backgroundColor: '#2A2E35', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.surface },
   avatarText: { fontSize: 30, lineHeight: 34, fontWeight: '800', color: colors.text },
   rank: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statsRow: { flexDirection: 'row', gap: spacing.sm },
@@ -310,7 +329,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  bikeFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bikeFallback: { flex: 1, alignItems: 'flex-end', justifyContent: 'flex-start', padding: spacing.lg },
   bikeOverlay: { position: 'absolute', left: spacing.lg, bottom: spacing.md, right: spacing.xxxl },
   bikeName: { fontSize: 26, lineHeight: 30, fontWeight: '800', color: '#fff' },
   okRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },

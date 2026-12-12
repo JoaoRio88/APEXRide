@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// Valores públicos por defeito (URL e chave "publishable"), para que o APK e as
+// atualizações automáticas funcionem sem ficheiros .env. A segurança está nas RLS.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://qmlnexjpxggicfurvhcq.supabase.co';
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_WusOoSipm2ulco0VVWxX7w_LF2EOfDi';
 
 /**
  * Cliente Supabase (null enquanto o projeto não estiver configurado: a app usa dados mock).

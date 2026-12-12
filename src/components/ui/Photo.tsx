@@ -38,7 +38,7 @@ export function Photo({ photo, height, width = '100%', fallback, style, shade, c
       )}
       {shade ? <View pointerEvents="none" style={styles.shade} /> : null}
       {children}
-      {show ? (
+      {show && photo.credit ? (
         <Pressable
           onPress={() => Linking.openURL(photo.page)}
           accessibilityRole="link"

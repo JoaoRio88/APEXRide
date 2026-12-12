@@ -35,7 +35,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Explorar', tabBarIcon: icon('compass') }} />
-      <Tabs.Screen name="planeador" options={{ title: 'Planeador', tabBarIcon: icon('navigate') }} />
+      <Tabs.Screen name="planeador" options={{ title: 'Planear', tabBarIcon: icon('navigate') }} />
       <Tabs.Screen name="cafe" options={{ title: 'Ideia de Café', tabBarIcon: icon('cafe') }} />
       <Tabs.Screen name="comunidade" options={{ title: 'Comunidade', tabBarIcon: icon('people') }} />
       <Tabs.Screen name="perfil" options={{ title: 'Perfil', tabBarIcon: icon('person') }} />

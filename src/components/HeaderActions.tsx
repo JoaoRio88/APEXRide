@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSession } from '@/api/auth';
 import { useCommunityRoutes } from '@/api/communityRoutes';
+import { useMyProfile } from '@/api/profile';
+import { Image } from 'expo-image';
 import { AppText } from '@/components/ui';
 import { colors, touch } from '@/theme';
 
@@ -11,7 +13,8 @@ export function HeaderActions() {
   const { session } = useSession();
   const { routes } = useCommunityRoutes();
   const pending = routes.filter((r) => r.mine).reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
-  const initial = (session?.user.email ?? 'M').slice(0, 1).toUpperCase();
+  const profile = useMyProfile(session?.user.id);
+  const initial = (profile.displayName || session?.user.email || 'M').slice(0, 1).toUpperCase();
 
   return (
     <View style={styles.row}>
@@ -30,7 +33,11 @@ export function HeaderActions() {
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Perfil" onPress={() => router.navigate('/perfil')} style={styles.btn}>
         <View style={styles.avatar}>
-          <AppText style={styles.avatarText}>{initial}</AppText>
+          {profile.avatarUrl ? (
+            <Image source={{ uri: profile.avatarUrl }} style={{ width: 36, height: 36, borderRadius: 18 }} contentFit="cover" />
+          ) : (
+            <AppText style={styles.avatarText}>{initial}</AppText>
+          )}
         </View>
         <View style={[styles.online, { backgroundColor: session ? colors.success : colors.textMuted }]} />
       </Pressable>
@@ -61,6 +68,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#3A3F48',
     borderWidth: 2,
     borderColor: '#5A606B',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
