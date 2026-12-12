@@ -230,7 +230,7 @@ export default function PerfilScreen() {
         </View>
       ) : null}
 
-      <SectionHeader title="Conta" />
+      <SectionHeader title="Conta" action={{ label: 'Privacidade', onPress: () => router.push('/privacidade') }} />
       <AccountCard />
 
       <SectionHeader title="Mapas offline" hint="Guardados no telemóvel para rodar sem rede" />

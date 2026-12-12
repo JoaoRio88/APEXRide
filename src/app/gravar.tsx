@@ -32,7 +32,7 @@ export default function GravarScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [surface, setSurface] = useState<RoadSurface>('bom');
-  const [visibility, setVisibility] = useState<Visibility>('publica');
+  const [visibility, setVisibility] = useState<Visibility>('privada');
   const [saving, setSaving] = useState(false);
   const [, tick] = useState(0);
 
@@ -84,10 +84,16 @@ export default function GravarScreen() {
   if (!recording) {
     return (
       <Screen title="Gravar uma volta" subtitle="O GPS grava o traçado enquanto rodas">
+        <Banner tone="warning" title="Não comeces à porta de casa">
+          <AppText color="textSecondary">
+            Para tua proteção, começa e acaba a gravação longe de casa ou do trabalho (por exemplo, na primeira bomba de
+            gasolina). Mesmo assim, a APEXRide esconde sempre os primeiros e os últimos 500 m de cada volta guardada.
+          </AppText>
+        </Banner>
         <Card>
           <AppText color="textSecondary">
-            Toca em começar antes de arrancar. No fim, dá-lhe um nome, diz como estava o asfalto e escolhe se a partilhas
-            com a comunidade ou se fica só para ti.
+            Toca em começar antes de arrancar. No fim, dá-lhe um nome, diz como estava o asfalto e escolhe se fica só para
+            ti (por defeito) ou se a partilhas com a comunidade.
           </AppText>
         </Card>
         <GloveButton label="Começar a gravar" icon="radio-button-on" size="hero" variant="success" onPress={start} />
@@ -205,10 +211,13 @@ export default function GravarScreen() {
             value={visibility}
             onChange={setVisibility}
             options={[
-              { value: 'publica', label: 'Comunidade' },
               { value: 'privada', label: 'Só eu' },
+              { value: 'publica', label: 'Comunidade' },
             ]}
           />
+          <AppText variant="caption" color="textMuted">
+            Os primeiros e últimos 500 m nunca são guardados, mesmo nas voltas só tuas.
+          </AppText>
         </Card>
       )}
       {isShareable(recording) && !session ? (

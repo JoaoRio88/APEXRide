@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStateProvider } from '@/state/AppState';
 import { IntroSplash } from '@/components/IntroSplash';
+import { PrivacyGate } from '@/components/PrivacyGate';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -33,8 +34,10 @@ export default function RootLayout() {
           <Stack.Screen name="regras" options={{ title: 'Regras por país' }} />
           <Stack.Screen name="rotas" options={{ title: 'Rotas míticas' }} />
           <Stack.Screen name="perfil-editar" options={{ title: 'O meu perfil' }} />
+          <Stack.Screen name="privacidade" options={{ title: 'Privacidade' }} />
           <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
+        <PrivacyGate />
         <IntroSplash />
       </AppStateProvider>
     </SafeAreaProvider>

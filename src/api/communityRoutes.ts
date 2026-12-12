@@ -2,6 +2,7 @@ import { communityRoutes as mockCommunity } from '@/data/mock/community';
 import type { CommunityRoute, CountryCode, LngLat, RoadSurface } from '@/domain/types';
 import { simplify, toEwktLineString, type Recording } from '@/services/recording/recorder';
 import { supabase } from './supabase';
+import { trimEnds } from '@/services/recording/privacyTrim';
 import { reloadRemoteData, useRemoteData } from './useRemoteData';
 
 type Row = {
@@ -88,7 +89,9 @@ export type PublishInput = {
 /** Guarda a volta gravada em `routes` (pública ou privada). Devolve o id. */
 export async function publishRecording(userId: string, rec: Recording, input: PublishInput): Promise<string> {
   if (!supabase) throw new Error('Sem ligação ao servidor.');
-  const line = simplify(rec.points.map((p) => p.coord), 10);
+  // Nunca guarda no servidor os primeiros e últimos 500 m (protege a morada de quem grava).
+  const line = simplify(trimEnds(rec.points.map((p) => p.coord)), 10);
+  if (line.length < 2) throw new Error('A volta é demasiado curta para guardar.');
   const { data, error } = await supabase
     .from('routes')
     .insert({

@@ -19,6 +19,12 @@ function emit(p: MyProfile) {
   AsyncStorage.setItem(KEY, JSON.stringify(p)).catch(() => undefined);
 }
 
+/** Esquece o perfil em memória (ex.: depois de apagar a conta). */
+export function resetMyProfile() {
+  loadedFor = undefined;
+  emit(EMPTY);
+}
+
 /** Perfil guardado no telemóvel e, com sessão, no servidor (o servidor ganha). */
 export function useMyProfile(userId: string | undefined): MyProfile {
   const [p, setP] = useState(current);
