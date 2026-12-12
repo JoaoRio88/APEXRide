@@ -1,0 +1,26 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppStateProvider } from '@/state/AppState';
+import { colors } from '@/theme';
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AppStateProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: '800' },
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="rota/[id]" options={{ title: 'Rota mítica' }} />
+        </Stack>
+      </AppStateProvider>
+    </SafeAreaProvider>
+  );
+}

@@ -1,25 +1,47 @@
 {
   "expo": {
-    "name": "apexride",
+    "name": "APEXRide",
     "slug": "apexride",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "app.apexride"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#13171A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "app.apexride"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-sharing",
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "A APEXRide usa a tua localização para planear rotas e sugerir a Ideia de Café.",
+          "locationAlwaysAndWhenInUsePermission": "Com uma viagem ativa, a APEXRide deteta a chegada ao fim de cada etapa para avisar o teu contacto de confiança."
+        }
+      ]
+    ],
+    "scheme": "apexride",
+    "backgroundColor": "#121417",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#13171A"
     }
   }
 }

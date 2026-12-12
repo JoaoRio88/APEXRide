@@ -1,0 +1,186 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useMemo, useState } from 'react';
+import { Alert, View } from 'react-native';
+import { ApexMap, MapPoint } from '@/components/map/ApexMap';
+import { BorderAlert } from '@/components/planner/BorderAlert';
+import { PlaceSearch } from '@/components/planner/PlaceSearch';
+import { StageList } from '@/components/planner/StageList';
+import { WaypointList } from '@/components/planner/WaypointList';
+import { AppText, Banner, Card, GloveButton, Metric, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
+import { countryFlags } from '@/data/mock/countries';
+import { places } from '@/data/mock/places';
+import { poiCategoryLabel } from '@/data/mock/pois';
+import { routeToGpx } from '@/services/gpx';
+import { nearestPlace, poisAlongRoute } from '@/services/pois';
+import { planRoute } from '@/services/routing';
+import { shareGpx } from '@/services/share';
+import { useAppState } from '@/state/AppState';
+import { colors, spacing } from '@/theme';
+import { formatDuration, formatKm } from '@/utils/format';
+
+export default function PlaneadorScreen() {
+  const { state, dispatch } = useAppState();
+  const { waypoints, prefs, route } = state;
+  const [loading, setLoading] = useState(false);
+  const [tapNote, setTapNote] = useState<string | null>(null);
+
+  const townDots: MapPoint[] = places
+    .filter((p) => !waypoints.some((w) => w.place.id === p.id))
+    .map((p) => ({ id: `town-${p.id}`, coord: p.coord, color: colors.textMuted, size: 8 }));
+
+  const waypointPoints: MapPoint[] = waypoints.map((w, i) => ({
+    id: w.key,
+    coord: w.place.coord,
+    label: w.place.name,
+    color: i === 0 ? colors.success : i === waypoints.length - 1 ? colors.primary : colors.route,
+    size: 18,
+  }));
+  const points = [...townDots, ...waypointPoints];
+
+  const along = useMemo(() => (route ? poisAlongRoute(route.geometry, 12) : []), [route]);
+
+  const onMapPress = (coord: [number, number]) => {
+    const p = nearestPlace(coord);
+    if (p) {
+      dispatch({ type: 'addWaypoint', place: p });
+      setTapNote(`${p.name} adicionada`);
+    } else {
+      setTapNote('Nenhuma vila por perto — toca mais perto de uma localidade');
+    }
+  };
+
+  const calculate = async () => {
+    setLoading(true);
+    try {
+      const r = await planRoute(waypoints.map((w) => w.place), prefs);
+      dispatch({ type: 'setRoute', route: r });
+    } catch (e) {
+      Alert.alert('Não foi possível calcular a rota', e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const exportGpx = async () => {
+    if (!route) return;
+    const name = `APEXRide ${waypoints[0]?.place.name} - ${waypoints[waypoints.length - 1]?.place.name}`;
+    await shareGpx(routeToGpx(route, name), name);
+  };
+
+  return (
+    <Screen title="Planeador" subtitle="Origem, paragens e destino — por pesquisa ou toque no mapa">
+      <PlaceSearch
+        placeholder={waypoints.length ? 'Adicionar paragem ou destino…' : 'De onde partes?'}
+        onPick={(place) => dispatch({ type: 'addWaypoint', place })}
+      />
+
+      <ApexMap
+        points={points}
+        lines={route ? [{ id: 'route', coords: route.geometry, color: colors.route, width: 6 }] : []}
+        fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : undefined}
+        onPressCoord={onMapPress}
+        height={300}
+        hint={tapNote ?? 'Toca numa cidade ou vila para a adicionar'}
+      />
+
+      <WaypointList
+        waypoints={waypoints}
+        onRemove={(key) => dispatch({ type: 'removeWaypoint', key })}
+        onMove={(key, dir) => dispatch({ type: 'moveWaypoint', key, dir })}
+      />
+
+      <SectionHeader title="Tipo de estrada" />
+      <ToggleRow
+        icon="speedometer"
+        label="Evitar autoestradas"
+        value={prefs.avoidMotorways}
+        onChange={(v) => dispatch({ type: 'setPref', key: 'avoidMotorways', value: v })}
+      />
+      <ToggleRow
+        icon="cash"
+        label="Evitar portagens"
+        value={prefs.avoidTolls}
+        onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: v })}
+      />
+      <ToggleRow
+        icon="git-merge"
+        label="Preferir nacionais com curvas"
+        description="Secundárias e nacionais, mesmo que demore mais"
+        value={prefs.preferCurvy}
+        onChange={(v) => dispatch({ type: 'setPref', key: 'preferCurvy', value: v })}
+      />
+
+      <GloveButton
+        label="Calcular rota"
+        icon="navigate"
+        size="hero"
+        onPress={calculate}
+        loading={loading}
+        disabled={waypoints.length < 2}
+        accessibilityHint="Precisa de pelo menos origem e destino"
+      />
+
+      {route ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Metric value={formatKm(route.distanceKm)} label="distância" color={colors.route} />
+            <Metric value={formatDuration(route.durationMin)} label="a rodar" />
+            <Metric value={route.countries.map((c) => countryFlags[c]).join('')} label={`${route.countries.length} ${route.countries.length === 1 ? 'país' : 'países'}`} />
+          </View>
+          {route.engine === 'mock' ? (
+            <AppText variant="caption" color="textMuted">
+              Estimativa local (motor de rotas ainda não ligado).
+            </AppText>
+          ) : null}
+
+          <BorderAlert route={route} />
+
+          <SectionHeader title="Etapas" hint="Cada paragem fecha uma etapa" />
+          <ToggleRow
+            icon="shield-checkmark"
+            label="Avisar contacto em cada etapa"
+            description={
+              state.contact?.consentGiven
+                ? `${state.contact.name || 'O teu contacto'} recebe uma mensagem quando terminas cada etapa`
+                : 'Configura e autoriza o contacto em Perfil & Garagem'
+            }
+            value={state.notifyPerStage}
+            onChange={(v) => dispatch({ type: 'setNotifyPerStage', value: v })}
+          />
+          <StageList route={route} notify={state.notifyPerStage && !!state.contact?.consentGiven} />
+
+          <SectionHeader title="Ao longo da rota" hint="Miradouros, cafés, combustível e pontos turísticos a menos de 12 km" />
+          {along.length ? (
+            along.map((p) => (
+              <Card key={p.id}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <Ionicons
+                    name={p.category === 'combustivel' ? 'flame' : p.category === 'cafe_motard' ? 'cafe' : p.category === 'oficina' ? 'construct' : 'eye'}
+                    size={22}
+                    color={colors.primary}
+                  />
+                  <AppText variant="bodyStrong" style={{ flex: 1 }}>
+                    {p.name}
+                  </AppText>
+                </View>
+                <Tag label={poiCategoryLabel[p.category]} />
+              </Card>
+            ))
+          ) : (
+            <AppText color="textSecondary">Sem POIs de demonstração perto deste traçado.</AppText>
+          )}
+
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <GloveButton label="Exportar GPX" icon="download" variant="secondary" onPress={exportGpx} style={{ flex: 1 }} />
+            <GloveButton label="Limpar" icon="close" variant="ghost" onPress={() => dispatch({ type: 'clear' })} style={{ flex: 1 }} />
+          </View>
+          <Banner tone="info" title="Navegação guiada">
+            <AppText color="textSecondary">
+              Iniciar a viagem com navegação e deteção de chegada por etapa entra na próxima iteração.
+            </AppText>
+          </Banner>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

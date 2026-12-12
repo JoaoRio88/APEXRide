@@ -1,0 +1,138 @@
+/** Coordenadas na ordem GeoJSON: [longitude, latitude]. */
+export type LngLat = [number, number];
+
+/** ISO 3166-1 alpha-2. */
+export type CountryCode = 'PT' | 'ES' | 'FR' | 'AD';
+
+export type Place = {
+  id: string;
+  name: string;
+  region: string;
+  country: CountryCode;
+  coord: LngLat;
+};
+
+export type PoiCategory = 'miradouro' | 'cafe_motard' | 'combustivel' | 'turistico' | 'oficina';
+
+export type Poi = {
+  id: string;
+  name: string;
+  category: PoiCategory;
+  coord: LngLat;
+  country: CountryCode;
+  description?: string;
+  /** Para oficinas: marcas assistidas (Fase 2). */
+  brands?: string[];
+};
+
+export type RoadPreferences = {
+  avoidMotorways: boolean;
+  avoidTolls: boolean;
+  /** Preferir nacionais/secundárias com curvas. */
+  preferCurvy: boolean;
+};
+
+export type Waypoint = {
+  /** id local do waypoint na lista (não o id do local). */
+  key: string;
+  place: Place;
+};
+
+export type Stage = {
+  index: number;
+  from: Place;
+  to: Place;
+  distanceKm: number;
+  durationMin: number;
+  geometry: LngLat[];
+};
+
+export type BorderCrossing = {
+  from: CountryCode;
+  to: CountryCode;
+  /** Ponto aproximado onde a rota cruza a fronteira. */
+  at: LngLat;
+  /** Índice da etapa onde acontece. */
+  stageIndex: number;
+};
+
+export type PlannedRoute = {
+  id: string;
+  geometry: LngLat[];
+  stages: Stage[];
+  distanceKm: number;
+  durationMin: number;
+  countries: CountryCode[];
+  crossings: BorderCrossing[];
+  preferences: RoadPreferences;
+  /** De onde veio o cálculo: motor real ou estimativa local. */
+  engine: 'valhalla' | 'mock';
+};
+
+export type RoadSurface = 'excelente' | 'bom' | 'irregular' | 'mau';
+
+export type MythicRoute = {
+  id: string;
+  name: string;
+  tagline: string;
+  countries: CountryCode[];
+  distanceKm: number;
+  days: number;
+  difficulty: 'fácil' | 'média' | 'exigente';
+  surface: RoadSurface;
+  /** Paragens em ordem; cada par consecutivo é uma etapa. */
+  stops: Place[];
+  badgeId?: string;
+  highlights: string[];
+};
+
+export type CommunityRoute = {
+  id: string;
+  title: string;
+  author: string;
+  distanceKm: number;
+  surface: RoadSurface;
+  likes: number;
+  photos: number;
+  coord: LngLat;
+  country: CountryCode;
+};
+
+export type RequirementLevel = 'obrigatorio' | 'recomendado';
+
+export type RegulationItem = {
+  id: string;
+  title: string;
+  detail: string;
+  level: RequirementLevel;
+  kind: 'equipamento' | 'regra';
+};
+
+export type CountryRegulation = {
+  country: CountryCode;
+  name: string;
+  flag: string;
+  emergencyNumber: string;
+  items: RegulationItem[];
+  /** Data da última verificação manual da informação. */
+  lastVerified: string;
+  sourceUrl: string;
+};
+
+export type RoadType = 'curvas' | 'nacionais' | 'rapido';
+
+export type TimeWindow = '30m' | '1h' | '1h30' | '2h' | '3h+';
+
+export type RideHistoryEntry = {
+  placeId: string;
+  rodeOn: string; // ISO date
+};
+
+export type CafeSuggestion = {
+  destination: Place | Poi;
+  roundTripKm: number;
+  roundTripMin: number;
+  roadType: RoadType;
+  /** Breve descrição do porquê da sugestão. */
+  pitch: string;
+};

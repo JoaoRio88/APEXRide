@@ -1,0 +1,89 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { placeById, places } from '../../data/mock/places';
+import { rideHistory } from '../../data/mock/community';
+import { countryAt } from '../borders';
+import { suggestCafeRides } from '../cafeIdea';
+import { parseGpx, routeToGpx } from '../gpx';
+import { buildMockRoute } from '../routing/mockRouter';
+import { buildValhallaRequest } from '../routing/valhalla';
+import { ARRIVAL_DWELL_MS, arrivalMessage, updateArrival } from '../safety/stageArrival';
+import { decodePolyline6 } from '../../utils/geo';
+
+const prefs = { avoidMotorways: true, avoidTolls: true, preferCurvy: true };
+
+test('todas as localidades mock caem no país certo', () => {
+  for (const p of places) assert.equal(countryAt(p.coord), p.country, p.name);
+});
+
+test('Chaves → Bragança → Picos deteta a passagem PT → ES', () => {
+  const r = buildMockRoute([placeById('chaves'), placeById('braganca'), placeById('potes')], prefs);
+  assert.deepEqual(r.countries, ['PT', 'ES']);
+  assert.equal(r.crossings.length, 1);
+  assert.equal(r.crossings[0].stageIndex, 1);
+  assert.equal(r.stages.length, 2);
+});
+
+test('Porto → Jaca → Pau atravessa PT, ES e FR', () => {
+  const r = buildMockRoute([placeById('porto'), placeById('jaca'), placeById('pau')], prefs);
+  assert.deepEqual(r.countries, ['PT', 'ES', 'FR']);
+});
+
+test('rota só em Portugal não tem fronteiras', () => {
+  const r = buildMockRoute([placeById('regua'), placeById('pinhao')], prefs);
+  assert.deepEqual(r.countries, ['PT']);
+  assert.equal(r.crossings.length, 0);
+});
+
+test('Ideia de Café respeita a janela e o filtro de 60 dias', () => {
+  const s = suggestCafeRides({
+    origin: placeById('porto').coord,
+    window: '2h',
+    roadType: 'curvas',
+    history: rideHistory,
+    today: new Date('2026-12-12'),
+    seed: 42,
+  });
+  assert.ok(s.length > 0);
+  for (const x of s) {
+    assert.ok(x.roundTripMin <= 120 && x.roundTripMin >= 85);
+    assert.notEqual(x.destination.id, 'amarante'); // visitado há 6 dias
+  }
+});
+
+test('Valhalla: pedido com perfil motorcycle e filtros', () => {
+  const body = buildValhallaRequest([placeById('porto'), placeById('braga')], prefs);
+  assert.equal(body.costing, 'motorcycle');
+  assert.equal(body.costing_options.motorcycle.use_highways, 0);
+  assert.equal(body.costing_options.motorcycle.use_tolls, 0);
+});
+
+test('polyline6 descodifica', () => {
+  // "_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI" = [[-120.2,38.5],[-120.95,40.7],[-126.453,43.252]] (exemplo oficial com precisão 6)
+  const pts = decodePolyline6('_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI');
+  assert.equal(pts.length, 3);
+  assert.ok(Math.abs(pts[0][0] - -120.2) < 1e-6 && Math.abs(pts[0][1] - 38.5) < 1e-6);
+});
+
+test('GPX exporta e volta a importar', () => {
+  const r = buildMockRoute([placeById('regua'), placeById('pinhao')], prefs);
+  const { points } = parseGpx(routeToGpx(r, 'N222 & teste'));
+  assert.equal(points.length, r.geometry.length);
+});
+
+test('aviso de etapa só dispara depois de 3 min parado no destino', () => {
+  const dest = placeById('braganca');
+  let st = { enteredAt: null as number | null, notified: false };
+  let out = updateArrival(st, dest.coord, dest, 0);
+  assert.equal(out.fire, false);
+  out = updateArrival(out.state, dest.coord, dest, ARRIVAL_DWELL_MS);
+  assert.equal(out.fire, true);
+  out = updateArrival(out.state, dest.coord, dest, ARRIVAL_DWELL_MS * 2);
+  assert.equal(out.fire, false);
+  const msg = arrivalMessage(
+    { name: 'Rita', phone: '+351900000000', channel: 'sms', template: '', consentGiven: true },
+    dest,
+  );
+  assert.equal(msg, 'Chegou a Bragança, está tudo bem, daqui a pouco liga.');
+});
