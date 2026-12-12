@@ -1,5 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
+import { authParamsFromUrl } from '@/utils/authUrl';
 import { supabase } from './supabase';
 
 export const isBackendConfigured = !!supabase;
@@ -22,20 +24,39 @@ export function useSession(): { session: Session | null; ready: boolean } {
   return { session, ready };
 }
 
+/** Para onde o link do email volta: apexride://auth/callback (ou exp://… no Expo Go). */
+export const AUTH_REDIRECT_URL = Linking.createURL('auth/callback');
+
 /**
- * Login sem palavra-passe: envia um código de 6 dígitos por email.
- * Requer que o template "Magic Link" do Supabase inclua {{ .Token }}.
+ * Login sem palavra-passe com "magic link": funciona com o template de email por defeito
+ * do Supabase (sem SMTP próprio). O URL de retorno tem de estar em
+ * Authentication → URL Configuration → Redirect URLs.
  */
-export async function sendLoginCode(email: string): Promise<void> {
+export async function sendLoginLink(email: string): Promise<void> {
   if (!supabase) throw new Error('Backend não configurado');
-  const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT_URL },
+  });
   if (error) throw error;
 }
 
-export async function verifyLoginCode(email: string, token: string): Promise<void> {
-  if (!supabase) throw new Error('Backend não configurado');
-  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' });
-  if (error) throw error;
+/** Conclui o login a partir do deep link do email. Devolve true se iniciou sessão. */
+export async function completeSignInFromUrl(url: string): Promise<boolean> {
+  if (!supabase) return false;
+  const p = authParamsFromUrl(url);
+  if (p.error || p.error_description) throw new Error(p.error_description || p.error);
+  if (p.access_token && p.refresh_token) {
+    const { error } = await supabase.auth.setSession({ access_token: p.access_token, refresh_token: p.refresh_token });
+    if (error) throw error;
+    return true;
+  }
+  if (p.code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(p.code);
+    if (error) throw error;
+    return true;
+  }
+  return false;
 }
 
 export async function signOut(): Promise<void> {

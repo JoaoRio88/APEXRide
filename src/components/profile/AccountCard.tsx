@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { isBackendConfigured, sendLoginCode, signOut, useSession, verifyLoginCode } from '@/api/auth';
+import { isBackendConfigured, sendLoginLink, signOut, useSession } from '@/api/auth';
 import { AppText, Banner, Card, GloveButton } from '@/components/ui';
 import { colors, radius, spacing, touch, typography } from '@/theme';
 
-/** Entrar com código enviado por email (sem palavra-passe, fácil de usar numa paragem). */
+/** Entrar com link enviado por email (sem palavra-passe). */
 export function AccountCard() {
   const { session } = useSession();
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'sent'>('email');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,7 +49,7 @@ export function AccountCard() {
       <AppText variant="h3">Entrar</AppText>
       {step === 'email' ? (
         <>
-          <AppText color="textSecondary">Enviamos-te um código por email. Sem palavras-passe.</AppText>
+          <AppText color="textSecondary">Enviamos-te um link por email. Sem palavras-passe.</AppText>
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -63,38 +62,23 @@ export function AccountCard() {
             style={styles.input}
           />
           <GloveButton
-            label="Enviar código"
+            label="Enviar link"
             icon="mail"
             loading={busy}
             disabled={!/^\S+@\S+\.\S+$/.test(email.trim())}
             onPress={() => run(async () => {
-              await sendLoginCode(email);
-              setStep('code');
+              await sendLoginLink(email);
+              setStep('sent');
             })}
           />
         </>
       ) : (
         <>
-          <AppText color="textSecondary">Escreve o código que recebeste em {email.trim()}.</AppText>
-          <TextInput
-            value={code}
-            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 8))}
-            placeholder="123456"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            accessibilityLabel="Código"
-            style={[styles.input, styles.code]}
-          />
-          <GloveButton
-            label="Confirmar"
-            icon="checkmark"
-            loading={busy}
-            disabled={code.length < 6}
-            onPress={() => run(() => verifyLoginCode(email, code))}
-          />
-          <GloveButton label="Usar outro email" variant="ghost" onPress={() => { setStep('email'); setCode(''); }} />
+          <AppText color="textSecondary">
+            Enviámos um link para {email.trim()}. Abre o email neste telemóvel e toca em “Log In”: a app abre já com a sessão iniciada.
+          </AppText>
+          <GloveButton label="Reenviar link" icon="refresh" variant="secondary" loading={busy} onPress={() => run(() => sendLoginLink(email))} />
+          <GloveButton label="Usar outro email" variant="ghost" onPress={() => setStep('email')} />
         </>
       )}
       {error ? (
@@ -117,5 +101,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     ...typography.body,
   },
-  code: { ...typography.metric, letterSpacing: 8, textAlign: 'center' },
 });
