@@ -41,8 +41,12 @@ Deno.serve(async (req) => {
 
   // deno-lint-ignore no-explicit-any
   const contact = (trip as any).safety_contacts;
-  if (!contact?.active || !contact.consent_given_at || !contact.contact_confirmed_at) {
+  if (!contact?.active || !contact.consent_given_at) {
     return json(409, { error: 'contact_not_authorized' });
+  }
+  // WhatsApp: a Meta exige opt-in do destinatário para mensagens iniciadas pelo negócio.
+  if (contact.channel === 'whatsapp' && !contact.contact_confirmed_at) {
+    return json(409, { error: 'contact_not_confirmed' });
   }
 
   // Service role só para registar o evento (a tabela não tem política de escrita para utilizadores).

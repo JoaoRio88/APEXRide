@@ -104,3 +104,34 @@ test('magic link: lê tokens do fragmento e erros da query', async () => {
   const e = authParamsFromUrl('apexride://auth/callback?error=access_denied&error_description=Email+link+is+invalid');
   assert.equal(e.error_description, 'Email link is invalid');
 });
+
+test('viagem: chegada a cada etapa avança e fecha no fim', async () => {
+  const { createTrip, onPosition } = await import('../trip/tripEngine');
+  const { ARRIVAL_DWELL_MS } = await import('../safety/stageArrival');
+  const route = buildMockRoute([placeById('chaves'), placeById('braganca'), placeById('potes')], prefs);
+  let trip = createTrip(route, true, 0);
+  const ev: string[] = [];
+  const feed = (p: [number, number], t: number) => {
+    const out = onPosition(trip, p, t);
+    trip = out.trip;
+    ev.push(...out.events.map((e) => e.type + (e.type === 'stageArrived' ? `:${e.place.name}` : '')));
+  };
+  // a meio do caminho não dispara
+  feed(route.stages[0].geometry[10], 1000);
+  feed(route.stages[0].geometry[11], 1500);
+  assert.equal(trip.current, 0);
+  // chega a Bragança e fica parado 3 min
+  feed(placeById('braganca').coord, 2000);
+  feed(placeById('braganca').coord, 2000 + ARRIVAL_DWELL_MS);
+  assert.equal(trip.current, 1);
+  // passa por Potes sem parar: não dispara
+  feed(placeById('potes').coord, 10_000_000);
+  feed(placeById('riano').coord, 10_000_000 + 60_000);
+  assert.equal(trip.status, 'ativa');
+  // volta a Potes e para
+  feed(placeById('potes').coord, 20_000_000);
+  feed(placeById('potes').coord, 20_000_000 + ARRIVAL_DWELL_MS);
+  assert.deepEqual(ev, ['stageArrived:Bragança', 'stageArrived:Potes', 'tripFinished']);
+  assert.equal(trip.status, 'concluida');
+  assert.ok(trip.travelledKm > 0);
+});

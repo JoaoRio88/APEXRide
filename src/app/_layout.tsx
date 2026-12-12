@@ -1,3 +1,5 @@
+// Regista a tarefa de GPS em segundo plano antes de qualquer ecrã.
+import '@/platform/locationTracking';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +22,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="rota/[id]" options={{ title: 'Rota mítica' }} />
           <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+          <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
       </AppStateProvider>
     </SafeAreaProvider>
