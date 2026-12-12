@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { ingestPositions } from '@/api/tripRunner';
+import { prepareNotifications } from './notifications';
 import { colors } from '@/theme';
 
 /**
@@ -27,6 +28,7 @@ export type TrackingMode = 'segundo-plano' | 'so-app-aberta' | 'sem-permissao';
 export async function startTracking(): Promise<TrackingMode> {
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== 'granted') return 'sem-permissao';
+  await prepareNotifications();
 
   let mode: TrackingMode = 'so-app-aberta';
   try {

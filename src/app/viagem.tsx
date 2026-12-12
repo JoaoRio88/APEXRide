@@ -104,7 +104,7 @@ export default function ViagemScreen() {
           </View>
           {p.inArrivalZone ? (
             <AppText variant="bodyStrong" style={{ color: colors.success }}>
-              Chegaste. O aviso segue ao fim de 3 minutos parado.
+              Chegaste. Ao fim de 3 minutos parado, a mensagem fica pronta a enviar.
             </AppText>
           ) : null}
           {p.offRoute ? (
@@ -117,7 +117,7 @@ export default function ViagemScreen() {
 
       {pending.map((n) => (
         <Banner key={n.stageIndex} tone="warning" title={`Aviso por enviar: ${trip.stages[n.stageIndex].to.name}`}>
-          <AppText color="textSecondary">O envio automático não está disponível. Envia com um toque:</AppText>
+          <AppText color="textSecondary">A mensagem já está escrita. Toca, envia no WhatsApp e segue viagem.</AppText>
           <GloveButton label="Enviar aviso agora" icon="chatbubble-ellipses" variant="warning" onPress={() => sendManual(n.stageIndex, n.message)} />
         </Banner>
       ))}

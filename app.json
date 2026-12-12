@@ -37,6 +37,12 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF5E1A"
+        }
       ]
     ],
     "scheme": "apexride",

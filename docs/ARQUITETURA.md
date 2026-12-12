@@ -20,7 +20,8 @@ Serviços (src/services)               ← lógica pura, sem React, testada com 
    ├─ borders    deteção de travessias de fronteira
    ├─ cafeIdea   janelas de tempo + anti-repetição 60 dias
    ├─ gpx        import/export GPX 1.1
-   └─ safety/    geofence de chegada + envio via Edge Function
+   ├─ safety/    geofence de chegada + mensagem ao contacto
+   └─ trip/      motor da viagem ativa
    │
 Dados         mock (hoje) → Supabase/PostGIS + SQLite local (próximo)
 ```
@@ -64,17 +65,17 @@ ogr2ogr -f PostgreSQL "PG:$DATABASE_URL" ne_10m_admin_0_countries.shp \
 1. **Iniciar viagem** (Planeador) cria a viagem no telemóvel (`api/tripRunner.ts`, persistida em AsyncStorage) e, com sessão, uma rota privada + `trip` ativa no Supabase.
 2. `platform/locationTracking.ts` segue o GPS: tarefa em segundo plano (`expo-task-manager`, serviço em primeiro plano no Android) quando há permissão "sempre"; caso contrário só com a app aberta.
 3. Cada leitura passa por `services/trip/tripEngine.ts` (puro e testado): a etapa termina após 3 minutos parado a menos de 400 m do fim; leituras com saltos > 5 km são ignoradas.
-4. À chegada, a app chama a Edge Function `notify-stage-arrival` (valida JWT e consentimento, um aviso por etapa, envia por SMS/WhatsApp via Twilio; credenciais só nos segredos do Supabase).
-5. **Plano B**: se a função não estiver publicada ou falhar, o ecrã de viagem mostra "Enviar aviso agora", que abre o WhatsApp/Mensagens com o texto pronto.
+4. À chegada, a app regista o evento em `trip_stage_events`. Se o contacto tiver a APEXRide e estiver **ligado** (código de 8 caracteres no Perfil), o gatilho `push_stage_arrival` envia-lhe um push pelo Expo Push Service via `pg_net`, sem servidor próprio e sem custos.
+5. Caso contrário, a app gera uma **notificação local** ("Chegaste a Bragança — toca para avisar a Rita") e o ecrã de viagem mostra "Enviar aviso agora", que abre o WhatsApp com o texto pronto.
 6. No fim, a viagem é fechada no Supabase e os destinos das etapas entram em `visited_places` (alimenta o anti-repetição da Ideia de Café).
 
-Para ativar o envio automático: criar conta Twilio, `supabase functions deploy notify-stage-arrival` e definir os segredos `TWILIO_*`. O WhatsApp exige ainda um template aprovado e o opt-in do contacto (`contact_confirmed_at`).
+Decisão: tudo gratuito. Sem SMS nem WhatsApp Business API (exigem fornecedor pago). Push só funciona com o `projectId` do EAS (`npx eas-cli init`) e numa development/production build.
 
 ## Próximos passos
 
 1. Criar o projeto Supabase, aplicar a migração e ligar Auth (Apple/Google/e-mail).
 2. Montar o servidor Valhalla e o estilo de mapa escuro; definir `EXPO_PUBLIC_VALHALLA_URL` e `EXPO_PUBLIC_MAP_STYLE_URL`.
-3. Notificação local ao motard quando um aviso fica por enviar; confirmação (opt-in) do contacto por SMS.
+3. Ecrã do lado do contacto: ver a viagem e as chegadas em tempo real.
 4. Gravação de rotas, fotos georreferenciadas e publicação na comunidade.
 5. Validar a regulamentação de cada país e preencher `last_verified_at`.
 6. Fase 2: oficinas oficiais por marca ao longo da rota (`workshops_along_route()`).

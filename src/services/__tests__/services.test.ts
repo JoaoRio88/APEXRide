@@ -82,7 +82,7 @@ test('aviso de etapa só dispara depois de 3 min parado no destino', () => {
   out = updateArrival(out.state, dest.coord, dest, ARRIVAL_DWELL_MS * 2);
   assert.equal(out.fire, false);
   const msg = arrivalMessage(
-    { name: 'Rita', phone: '+351900000000', channel: 'sms', template: '', consentGiven: true },
+    { name: 'Rita', phone: '+351900000000', template: '', consentGiven: true },
     dest,
   );
   assert.equal(msg, 'Chegou a Bragança, está tudo bem, daqui a pouco liga.');

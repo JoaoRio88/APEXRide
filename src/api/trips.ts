@@ -84,14 +84,21 @@ export async function createRemoteTrip(route: PlannedRoute, notify: boolean): Pr
   return t.id as string;
 }
 
-/** Pede à Edge Function que avise o contacto. Lança erro se não for possível. */
-export async function sendRemoteNotice(tripId: string, stageIndex: number, message: string): Promise<void> {
-  if (!supabase) throw new Error('Backend não configurado');
-  const { data, error } = await supabase.functions.invoke('notify-stage-arrival', {
-    body: { trip_id: tripId, stage_index: stageIndex, message },
-  });
-  if (error) throw error;
-  if (data?.status !== 'enviado' && data?.status !== 'already_notified') throw new Error(`Aviso não enviado (${data?.status})`);
+/**
+ * Regista a chegada ao fim da etapa. Se o contacto tiver a app ligada, a base de dados
+ * envia-lhe um push (gatilho push_stage_arrival). Devolve o estado final do aviso.
+ */
+export async function recordStageArrival(tripId: string, stageIndex: number, message: string): Promise<string> {
+  if (!supabase) return 'ignorado';
+  const { error } = await supabase.from('trip_stage_events').insert({ trip_id: tripId, stage_idx: stageIndex, message });
+  if (error && error.code !== '23505') throw error; // 23505: etapa já registada
+  const { data } = await supabase
+    .from('trip_stage_events')
+    .select('status')
+    .eq('trip_id', tripId)
+    .eq('stage_idx', stageIndex)
+    .maybeSingle<{ status: string }>();
+  return data?.status ?? 'pendente';
 }
 
 /** Fecha a viagem e guarda os destinos das etapas no histórico (anti-repetição da Ideia de Café). */

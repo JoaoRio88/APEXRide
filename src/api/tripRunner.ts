@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LngLat, PlannedRoute } from '@/domain/types';
 import { arrivalMessage, TrustedContact } from '@/services/safety/stageArrival';
 import { ActiveTrip, createTrip, finishTrip, NoticeStatus, onPosition, skipStage, TripEvent } from '@/services/trip/tripEngine';
-import { closeRemoteTrip, createRemoteTrip, sendRemoteNotice } from './trips';
+import { notifyStageArrival } from '@/platform/notifications';
+import { closeRemoteTrip, createRemoteTrip, recordStageArrival } from './trips';
 
 /**
  * Dono do estado da viagem ativa. Persiste em AsyncStorage para sobreviver ao
@@ -73,17 +74,19 @@ async function handleEvents(trip: ActiveTrip, events: TripEvent[]): Promise<Acti
       let status: NoticeStatus = 'desligado';
       let message = '';
       if (next.notify && contact) {
+        // Grátis: se o contacto tem a APEXRide ligada, o registo da chegada dispara
+        // um push para ele (feito pela base de dados). Caso contrário, a mensagem fica
+        // pronta para o motard a enviar pelo WhatsApp com um toque.
         message = arrivalMessage(contact, ev.place);
         status = 'pendente';
         if (next.remoteId) {
           try {
-            await sendRemoteNotice(next.remoteId, ev.stageIndex, message);
-            status = 'enviado';
+            if ((await recordStageArrival(next.remoteId, ev.stageIndex, message)) === 'enviado') status = 'enviado';
           } catch (e) {
-            console.warn('[viagem] envio automático falhou; fica para envio manual', e);
-            status = 'pendente';
+            console.warn('[viagem] registo da chegada falhou', e);
           }
         }
+        if (status === 'pendente') await notifyStageArrival(ev.place.name, contact.name);
       }
       next = { ...next, notices: [...next.notices, { stageIndex: ev.stageIndex, status, at: Date.now(), message }] };
     }
