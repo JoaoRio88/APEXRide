@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
@@ -16,8 +16,17 @@ type Props = {
   brand?: { subtitle?: string; right?: ReactNode } | true;
 };
 
+/**
+ * Permite a um filho (ex.: o mapa) bloquear o scroll do ecrã enquanto tem o dedo em cima.
+ * Sem isto, no Android a lista "rouba" o gesto e o mapa não faz zoom nem arrasta.
+ */
+const ScrollLockContext = createContext<(locked: boolean) => void>(() => undefined);
+export const useScrollLock = () => useContext(ScrollLockContext);
+
 export function Screen({ title, subtitle, right, scroll = true, children, contentStyle, brand }: Props) {
   const brandBar = brand ? <AppHeader {...(brand === true ? {} : brand)} /> : null;
+  const [locked, setLocked] = useState(false);
+  const lock = useMemo(() => (v: boolean) => setLocked(v), []);
   const header = title ? (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
@@ -36,13 +45,16 @@ export function Screen({ title, subtitle, right, scroll = true, children, conten
     <SafeAreaView style={styles.root} edges={['top']}>
       {brandBar}
       {scroll ? (
-        <ScrollView
-          contentContainerStyle={[styles.content, contentStyle]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {header}
-          {children}
-        </ScrollView>
+        <ScrollLockContext.Provider value={lock}>
+          <ScrollView
+            contentContainerStyle={[styles.content, contentStyle]}
+            keyboardShouldPersistTaps="handled"
+            scrollEnabled={!locked}
+          >
+            {header}
+            {children}
+          </ScrollView>
+        </ScrollLockContext.Provider>
       ) : (
         <View style={[styles.content, { flex: 1 }, contentStyle]}>
           {header}

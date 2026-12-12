@@ -39,6 +39,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  on: { backgroundColor: colors.routeSoft, borderColor: colors.route },
+  on: { backgroundColor: colors.routeSoft, borderColor: colors.route, boxShadow: '0px 0px 14px rgba(45,127,249,0.35)' },
   off: { backgroundColor: colors.surface, borderColor: colors.border },
 });

@@ -13,7 +13,7 @@ import { ApexMapProps, IBERIA } from './types';
  * Mapa esquemático em Views puras: usado no Expo Go e na web, onde o MapLibre nativo
  * não está disponível. Desenha rotas como pontos e aceita toques (convertidos para lon/lat).
  */
-export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onPressCoord, hint }: ApexMapProps) {
+export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onPressCoord, hint, bleed, badge }: ApexMapProps) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const all = fitTo && fitTo.length ? fitTo : [];
   let [w, s, e, n] = all.length ? boundsOf(all) : IBERIA;
@@ -57,7 +57,7 @@ export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onP
       onPress={onPress}
       onLayout={onLayout}
       accessibilityLabel="Mapa esquemático"
-      style={[styles.box, { height }]}
+      style={[styles.box, bleed && styles.bleed, { height }]}
     >
       {size.w > 0 && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -73,11 +73,13 @@ export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onP
             sample(l.coords).map((p, i) => {
               const { x, y } = project(p);
               const d = l.width ?? 5;
+              const g = d * 3;
               return (
-                <View
-                  key={`${l.id}-${i}`}
-                  style={{ position: 'absolute', left: x - d / 2, top: y - d / 2, width: d, height: d, borderRadius: d, backgroundColor: l.color, opacity: l.dashed && i % 2 ? 0 : 1 }}
-                />
+                <View key={`${l.id}-${i}`} style={{ position: 'absolute', left: x - g / 2, top: y - g / 2, width: g, height: g, alignItems: 'center', justifyContent: 'center', opacity: l.dashed && i % 2 ? 0 : 1 }}>
+                  {/* halo para imitar o traçado luminoso do mapa real */}
+                  <View style={{ position: 'absolute', width: g, height: g, borderRadius: g, backgroundColor: l.color, opacity: 0.12 }} />
+                  <View style={{ width: d, height: d, borderRadius: d, backgroundColor: l.color }} />
+                </View>
               );
             }),
           )}
@@ -97,11 +99,21 @@ export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onP
           })}
         </View>
       )}
-      <View pointerEvents="none" style={styles.badge}>
-        <AppText variant="caption" color="textSecondary">
-          {hint ?? 'Pré-visualização — o mapa MapLibre corre na development build'}
-        </AppText>
-      </View>
+      {hint ? (
+        <View pointerEvents="none" style={[styles.hint, !badge && { right: spacing.sm }, bleed && { bottom: spacing.xxxl + spacing.md }]}>
+          <AppText variant="caption" color="textSecondary">
+            {hint}
+          </AppText>
+        </View>
+      ) : null}
+      {badge ? (
+        <View pointerEvents="none" style={[styles.offline, bleed && { bottom: spacing.xxxl + spacing.md }]}>
+          <View style={styles.dot} />
+          <AppText variant="caption" style={{ color: colors.text, fontWeight: '700' }}>
+            {badge}
+          </AppText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -109,6 +121,7 @@ export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onP
 const styles = StyleSheet.create({
   box: {
     backgroundColor: '#0E1013',
+    backgroundImage: 'radial-gradient(circle at 50% 40%, #1A1E24 0%, #0E1013 75%)',
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
@@ -116,11 +129,25 @@ const styles = StyleSheet.create({
   },
   border: { position: 'absolute', width: 2, height: 2, borderRadius: 1, backgroundColor: colors.textMuted },
   label: { color: colors.text, marginTop: 2, maxWidth: 110, textShadowColor: '#000', textShadowRadius: 3 },
-  badge: {
+  bleed: { marginHorizontal: -spacing.lg, borderRadius: 0, borderLeftWidth: 0, borderRightWidth: 0 },
+  offline: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: 'rgba(18,20,23,0.85)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success },
+  hint: {
     position: 'absolute',
     left: spacing.sm,
     bottom: spacing.sm,
-    right: spacing.sm,
+    right: 140,
     backgroundColor: 'rgba(18,20,23,0.8)',
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,

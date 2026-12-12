@@ -7,6 +7,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStateProvider } from '@/state/AppState';
+import { IntroSplash } from '@/components/IntroSplash';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -30,8 +31,10 @@ export default function RootLayout() {
           <Stack.Screen name="gravar" options={{ title: 'Gravar volta', gestureEnabled: false }} />
           <Stack.Screen name="volta/[id]" options={{ title: 'Volta' }} />
           <Stack.Screen name="regras" options={{ title: 'Regras por país' }} />
+          <Stack.Screen name="rotas" options={{ title: 'Rotas míticas' }} />
           <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
+        <IntroSplash />
       </AppStateProvider>
     </SafeAreaProvider>
   );

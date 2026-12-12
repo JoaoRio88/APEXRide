@@ -5,15 +5,18 @@ import { ApexMap } from '@/components/map/ApexMap';
 import { mythicPlanned } from '@/services/mythic';
 import { useSession } from '@/api/auth';
 import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
+import { HeaderActions } from '@/components/HeaderActions';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppText, Banner, Card, GloveButton, HScroll, ProgressBar, Screen, SectionHeader } from '@/components/ui';
+import { AppText, Banner, Card, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader } from '@/components/ui';
+import { bikePhoto } from '@/data/mock/media';
+import { Ionicons } from '@expo/vector-icons';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
 import { useAppState } from '@/state/AppState';
 import { placeById } from '@/data/mock/places';
-import { colors, radius, spacing, touch, typography } from '@/theme';
+import { colors, gradients, radius, shadows, spacing, touch, typography } from '@/theme';
 
 /** Dados mock do perfil (substituídos pelo Supabase). */
 const stats = { km: 18420, countries: 4, routes: 37, octanas: 1260, level: 'Road Captain', levelNumber: 12 };
@@ -80,82 +83,115 @@ export default function PerfilScreen() {
   };
 
   return (
-    <Screen brand title="O Meu Perfil & Garagem" subtitle="Painel do motard">
+    <Screen brand={{ right: <HeaderActions /> }} title="O Meu Perfil & Garagem" subtitle="Painel do motard">
       <Card>
         <View style={styles.rider}>
-          <View style={styles.avatar}>
-            <AppText variant="h2" style={{ color: colors.onPrimary }}>
-              {riderName.slice(0, 1).toUpperCase()}
-            </AppText>
+          <View style={styles.avatarRing}>
+            <View style={styles.avatar}>
+              <AppText style={styles.avatarText}>{riderName.slice(0, 1).toUpperCase()}</AppText>
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="h2" numberOfLines={1}>
               {riderName}
             </AppText>
-            <AppText variant="bodyStrong" color="primary">
-              {stats.level} ★
-            </AppText>
+            <View style={styles.rank}>
+              <Ionicons name="star" size={14} color={colors.primary} />
+              <AppText variant="label" style={{ color: colors.primary, fontWeight: '800' }}>
+                {stats.level}
+              </AppText>
+            </View>
             <AppText variant="caption" color="textSecondary">
-              Nível {stats.levelNumber} · {stats.km.toLocaleString('pt-PT')} km · {stats.octanas} octanas
+              Nível {stats.levelNumber} · {stats.km.toLocaleString('pt-PT')} km percorridos
             </AppText>
           </View>
         </View>
-        <AppText variant="h3">O meu mapa de rotas</AppText>
-        <ApexMap
-          lines={riddenLines}
-          height={200}
-          fitTo={riddenLines.flatMap((l) => l.coords)}
-          hint={`${stats.routes} rotas concluídas · ${stats.countries} países`}
-        />
+        <AppText variant="h3" style={{ marginTop: spacing.sm }}>
+          O meu mapa de rotas
+        </AppText>
+        <ApexMap lines={riddenLines} height={210} fitTo={riddenLines.flatMap((l) => l.coords)} />
+        <View style={styles.statsRow}>
+          <StatPill icon="flag" value={String(stats.routes)} label="Rotas concluídas" />
+          <StatPill icon="earth" value={String(stats.countries)} label="Países" />
+          <StatPill icon="flame" value={stats.octanas.toLocaleString('pt-PT')} label="Octanas" />
+        </View>
       </Card>
 
-      <Card>
-        <AppText variant="h3">A minha mota</AppText>
-        <View style={styles.rider}>
-          <View style={styles.bikeIcon}>
-            <MaterialCommunityIcons name="motorbike" size={48} color={colors.text} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="h2">
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
+        <Photo
+          photo={bikePhoto}
+          height={180}
+          shade
+          fallback={
+            <View style={styles.bikeFallback}>
+              <MaterialCommunityIcons name="motorbike" size={96} color={colors.textMuted} />
+            </View>
+          }
+        >
+          <View style={styles.bikeOverlay}>
+            <AppText variant="caption" style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>
+              A MINHA MOTA
+            </AppText>
+            <AppText style={styles.bikeName}>
               {bike.brand} {bike.model}
             </AppText>
-            <AppText variant="caption" color="textSecondary">
+            <AppText variant="caption" style={{ color: 'rgba(255,255,255,0.85)' }}>
               {bike.year} · {bike.km.toLocaleString('pt-PT')} km
             </AppText>
           </View>
+        </Photo>
+        <View style={{ padding: spacing.lg, gap: spacing.sm }}>
+          <View style={styles.consent}>
+            <MaterialCommunityIcons name="wrench" size={22} color={colors.textSecondary} />
+            <AppText variant="bodyStrong" style={{ flex: 1 }}>
+              Mostrar oficinas {bike.brand} na rota
+            </AppText>
+            <Switch
+              value={showDealers}
+              onValueChange={setShowDealers}
+              trackColor={{ true: colors.success, false: colors.surfaceRaised }}
+              thumbColor="#FFFFFF"
+              style={{ transform: [{ scale: 1.3 }] }}
+              accessibilityLabel={`Mostrar oficinas ${bike.brand} na rota`}
+            />
+          </View>
+          {showDealers ? (
+            <AppText variant="caption" color="textMuted">
+              As oficinas oficiais ao longo da rota chegam numa próxima versão.
+            </AppText>
+          ) : null}
+          <View style={styles.divider} />
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <AppText color="textSecondary" style={{ flex: 1 }}>
+              Próxima revisão
+            </AppText>
+            <AppText variant="bodyStrong" color="success">
+              em {bike.nextServiceInKm.toLocaleString('pt-PT')} km
+            </AppText>
+          </View>
+          <ProgressBar value={1 - bike.nextServiceInKm / bike.serviceEveryKm} />
+          <View style={styles.okRow}>
+            <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+            <AppText variant="label">
+              Lubrificação de corrente: <AppText variant="label" color="success" style={{ fontWeight: '800' }}>OK</AppText>
+            </AppText>
+          </View>
         </View>
-        <View style={styles.consent}>
-          <AppText variant="bodyStrong" style={{ flex: 1 }}>
-            Mostrar oficinas {bike.brand} na rota
-          </AppText>
-          <Switch
-            value={showDealers}
-            onValueChange={setShowDealers}
-            trackColor={{ true: colors.success, false: colors.surfaceRaised }}
-            thumbColor="#FFFFFF"
-            style={{ transform: [{ scale: 1.3 }] }}
-            accessibilityLabel={`Mostrar oficinas ${bike.brand} na rota`}
-          />
-        </View>
-        {showDealers ? (
-          <AppText variant="caption" color="textMuted">
-            As oficinas oficiais ao longo da rota chegam numa próxima versão.
-          </AppText>
-        ) : null}
-        <View style={styles.divider} />
-        <AppText color="textSecondary">
-          Próxima revisão:{' '}
-          <AppText variant="bodyStrong">em {bike.nextServiceInKm.toLocaleString('pt-PT')} km</AppText>
-        </AppText>
-        <ProgressBar value={1 - bike.nextServiceInKm / bike.serviceEveryKm} />
       </Card>
 
       <SectionHeader title="Conquistas e selos" hint="Passaporte de viagem" />
       <HScroll>
         {badges.map((b) => (
-          <View key={b.id} style={[styles.badge, !b.earned && { opacity: 0.5 }]} accessibilityLabel={`${b.name}${b.earned ? '' : ', por conquistar'}`}>
-            <View style={[styles.medal, { borderColor: b.earned ? colors.primary : colors.border }]}>
-              <MaterialCommunityIcons name={b.icon} size={44} color={b.earned ? colors.primary : colors.textMuted} />
+          <View key={b.id} style={[styles.badge, !b.earned && { opacity: 0.45 }]} accessibilityLabel={`${b.name}${b.earned ? '' : ', por conquistar'}`}>
+            <View style={styles.medalOuter}>
+              <View style={styles.medal}>
+                <MaterialCommunityIcons name={b.icon} size={46} color={b.earned ? '#7A3B12' : '#8D8676'} />
+              </View>
+              {b.earned ? (
+                <View style={styles.medalCheck}>
+                  <Ionicons name="checkmark" size={14} color="#fff" />
+                </View>
+              ) : null}
             </View>
             <AppText variant="label" style={{ textAlign: 'center' }} numberOfLines={2}>
               {b.name}
@@ -245,18 +281,72 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
   );
 }
 
+function StatPill({ icon, value, label }: { icon: ComponentProps<typeof Ionicons>['name']; value: string; label: string }) {
+  return (
+    <View style={styles.statPill}>
+      <Ionicons name={icon} size={18} color={colors.primary} />
+      <AppText variant="h3">{value}</AppText>
+      <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   rider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  bikeIcon: { width: 72, height: 64, borderRadius: radius.md, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  avatarRing: { width: 80, height: 80, borderRadius: 40, padding: 3, backgroundImage: gradients.primary, backgroundColor: colors.primary, boxShadow: shadows.glowPrimary },
+  avatar: { flex: 1, borderRadius: 40, backgroundColor: '#2A2E35', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.surface },
+  avatarText: { fontSize: 30, lineHeight: 34, fontWeight: '800', color: colors.text },
+  rank: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statsRow: { flexDirection: 'row', gap: spacing.sm },
+  statPill: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  bikeFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bikeOverlay: { position: 'absolute', left: spacing.lg, bottom: spacing.md, right: spacing.xxxl },
+  bikeName: { fontSize: 26, lineHeight: 30, fontWeight: '800', color: '#fff' },
+  okRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.xs },
-  badge: { width: 120, alignItems: 'center', gap: spacing.xs },
+  badge: { width: 124, alignItems: 'center', gap: spacing.xs },
+  // Medalhão "ilustrado": anel dourado + centro creme com gradiente radial.
+  medalOuter: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    padding: 5,
+    backgroundImage: 'linear-gradient(135deg, #F7D58B 0%, #C98B2E 50%, #8A5A17 100%)',
+    backgroundColor: '#C98B2E',
+    boxShadow: '0px 6px 18px rgba(201,139,46,0.35)',
+  },
   medal: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 3,
-    backgroundColor: colors.surface,
+    flex: 1,
+    borderRadius: 50,
+    backgroundImage: gradients.medal,
+    backgroundColor: '#F0E2C4',
+    borderWidth: 2,
+    borderColor: 'rgba(122,59,18,0.35)',
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  medalCheck: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.success,
+    borderWidth: 2,
+    borderColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },

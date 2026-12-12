@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
-import { colors, radius, spacing, touch, typography } from '@/theme';
+import { colors, gradients, radius, shadows, spacing, touch, typography } from '@/theme';
 import { AppText } from './AppText';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'success' | 'warning';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'success' | 'warning' | 'outlineRoute';
 type Size = 'glove' | 'hero';
 
 type Props = {
@@ -25,6 +25,12 @@ const variantStyles: Record<Variant, { bg: string; fg: string; border?: string }
   ghost: { bg: 'transparent', fg: colors.primary, border: colors.primary },
   success: { bg: colors.success, fg: '#04140E' },
   warning: { bg: colors.warning, fg: colors.onWarning },
+  outlineRoute: { bg: colors.routeSoft, fg: '#5B9BFF', border: colors.route },
+};
+
+const variantEffects: Partial<Record<Variant, object>> = {
+  primary: { backgroundImage: gradients.primary, boxShadow: shadows.glowPrimary },
+  success: { backgroundImage: gradients.success, boxShadow: shadows.glowSuccess },
 };
 
 /**
@@ -62,6 +68,7 @@ export function GloveButton({
           opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
           transform: [{ scale: pressed ? 0.98 : 1 }],
         },
+        !disabled && variantEffects[variant],
         style,
       ]}
     >

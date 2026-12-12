@@ -18,7 +18,7 @@ export function BorderAlert({ route }: { route: PlannedRoute }) {
   if (!route.crossings.length) return null;
 
   const entered = [...new Set(route.crossings.map((c) => c.to))];
-  const title = `Regulamentação · ${entered.map((c) => `${countryFlags[c]} ${countryNames[c]}`).join(', ')}`;
+  const title = `REGULAMENTAÇÃO · ${entered.map((c) => `${countryFlags[c]} ${countryNames[c].toUpperCase()}`).join(', ')}`;
 
   return (
     <Banner tone="warning" title={title}>

@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
     backgroundColor: colors.background,
   },
-  logo: { width: 34, height: 40 },
-  word: { fontSize: 26, lineHeight: 30, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
+  logo: { width: 40, height: 46 },
+  word: { fontSize: 28, lineHeight: 32, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
   right: { flexDirection: 'row', gap: spacing.sm },
 });
