@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
-type Entry<T> = { value: T; loaded: boolean; promise?: Promise<void>; listeners: Set<(v: T) => void> };
+type Entry<T> = {
+  value: T;
+  loaded: boolean;
+  promise?: Promise<void>;
+  listeners: Set<(v: T) => void>;
+  fetcher?: () => Promise<T | null>;
+};
 const cache = new Map<string, Entry<unknown>>();
 
 /**
@@ -14,25 +20,13 @@ export function useRemoteData<T>(key: string, fallback: T, fetcher: () => Promis
     entry = { value: fallback, loaded: false, listeners: new Set() };
     cache.set(key, entry as Entry<unknown>);
   }
+  entry.fetcher = fetcher;
   const [value, setValue] = useState<T>(entry.value);
 
   useEffect(() => {
     const e = entry!;
     e.listeners.add(setValue);
-    if (supabase && !e.loaded && !e.promise) {
-      e.promise = fetcher()
-        .then((v) => {
-          if (v != null) {
-            e.value = v;
-            e.listeners.forEach((l) => l(v));
-          }
-          e.loaded = true;
-        })
-        .catch((err) => console.warn(`[dados] ${key}: a usar dados locais`, err))
-        .finally(() => {
-          e.promise = undefined;
-        });
-    }
+    if (!e.loaded) load(key, e);
     return () => {
       e.listeners.delete(setValue);
     };
@@ -40,4 +34,31 @@ export function useRemoteData<T>(key: string, fallback: T, fetcher: () => Promis
   }, [key]);
 
   return value;
+}
+
+function load<T>(key: string, e: Entry<T>): Promise<void> {
+  if (!supabase || !e.fetcher) return Promise.resolve();
+  if (e.promise) return e.promise;
+  e.promise = e
+    .fetcher()
+    .then((v) => {
+      if (v != null) {
+        e.value = v;
+        e.listeners.forEach((l) => l(v));
+      }
+      e.loaded = true;
+    })
+    .catch((err) => console.warn(`[dados] ${key}: a usar dados locais`, err))
+    .finally(() => {
+      e.promise = undefined;
+    });
+  return e.promise;
+}
+
+/** Volta a pedir os dados (ex.: depois de publicar). Quem usa a chave recebe o novo valor. */
+export async function reloadRemoteData(key: string): Promise<void> {
+  const e = cache.get(key);
+  if (!e) return;
+  if (e.promise) await e.promise;
+  await load(key, e);
 }

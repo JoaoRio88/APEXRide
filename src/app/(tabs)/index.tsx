@@ -8,7 +8,8 @@ import { ApexMap, MapLine, MapPoint } from '@/components/map/ApexMap';
 import { RouteThumb } from '@/components/map/RouteThumb';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { AppText, Card, ChipGroup, HScroll, IconButton, Screen, SectionHeader, Tag } from '@/components/ui';
-import { communityRoutes, rideHistory } from '@/data/mock/community';
+import { useCommunityRoutes } from '@/api/communityRoutes';
+import { rideHistory } from '@/data/mock/community';
 import { countryFlags } from '@/data/mock/countries';
 import { poiCategoryLabel, pois } from '@/data/mock/pois';
 import type { MythicRoute, PoiCategory } from '@/domain/types';
@@ -35,6 +36,7 @@ const difficultyLabel: Record<MythicRoute['difficulty'], string> = { f√°cil: 'F√
 export default function ExplorarScreen() {
   const [filter, setFilter] = useState<Filter>('rotas');
   const mythicRoutes = useMythicRoutes();
+  const { routes: communityRoutes } = useCommunityRoutes();
   const { state, dispatch } = useAppState();
   const { coord } = useCurrentLocation();
   const { trip } = useActiveTrip();
@@ -51,7 +53,7 @@ export default function ExplorarScreen() {
         ? communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 }))
         : pois.filter((p) => p.category === filter).map((p) => ({ id: p.id, coord: p.coord, color: poiColor[p.category], label: p.name, size: 16 }));
     return { lines, points };
-  }, [filter, mythicRoutes]);
+  }, [filter, mythicRoutes, communityRoutes]);
 
   const shortcut = (key: 'avoidTolls' | 'preferCurvy') => {
     dispatch({ type: 'setPref', key, value: true });

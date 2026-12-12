@@ -1,38 +1,68 @@
-import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
-import { AppText, Card, Screen, Tag } from '@/components/ui';
-import { communityRoutes } from '@/data/mock/community';
-import { countryFlags } from '@/data/mock/countries';
-import { colors, spacing } from '@/theme';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { useCommunityRoutes } from '@/api/communityRoutes';
+import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
+import { AppText, Banner, GloveButton, Screen, SectionHeader } from '@/components/ui';
+import { communityRoutes as demoRoutes } from '@/data/mock/community';
+import { useRecording } from '@/state/useRecording';
+import { spacing } from '@/theme';
 import { formatKm } from '@/utils/format';
 
-const surfaceColor = { excelente: colors.success, bom: colors.route, irregular: colors.warning, mau: colors.danger };
-
 export default function ComunidadeScreen() {
+  const { source, routes } = useCommunityRoutes();
+  const { recording } = useRecording();
+  const mine = routes.filter((r) => r.mine);
+  const others = routes.filter((r) => !r.mine);
+  const showDemo = source === 'exemplos' || others.length === 0;
+
   return (
-    <Screen brand={{ subtitle: 'Comunidade' }} title="Comunidade" subtitle="Rotas gravadas e partilhadas por outros motards">
-      {communityRoutes.map((c) => (
-        <Card key={c.id}>
-          <View style={styles.head}>
-            <AppText variant="bodyStrong" style={{ flex: 1 }}>
-              {countryFlags[c.country]} {c.title}
-            </AppText>
-            <Ionicons name="heart" size={18} color={colors.primary} />
-            <AppText variant="label">{c.likes}</AppText>
-          </View>
-          <View style={styles.tags}>
-            <Tag label={`@${c.author}`} />
-            <Tag label={formatKm(c.distanceKm)} color={colors.text} />
-            <Tag label={`asfalto ${c.surface}`} color={surfaceColor[c.surface]} />
-            <Tag label={`📷 ${c.photos}`} />
-          </View>
-        </Card>
+    <Screen brand title="Comunidade" subtitle="Grava as tuas voltas e descobre as dos outros motards">
+      {recording?.status === 'a-gravar' ? (
+        <GloveButton
+          label={`A gravar · ${formatKm(recording.distanceKm)} — abrir`}
+          icon="radio-button-on"
+          size="hero"
+          variant="success"
+          onPress={() => router.push('/gravar')}
+        />
+      ) : recording?.status === 'parada' ? (
+        <GloveButton label="Guardar a volta gravada" icon="save" size="hero" onPress={() => router.push('/gravar')} />
+      ) : (
+        <GloveButton label="Gravar uma volta" icon="radio-button-on" size="hero" onPress={() => router.push('/gravar')} />
+      )}
+
+      {mine.length ? (
+        <>
+          <SectionHeader title="As minhas voltas" />
+          {mine.map((r) => (
+            <CommunityRouteCard key={r.id} route={r} />
+          ))}
+        </>
+      ) : null}
+
+      <SectionHeader title="Da comunidade" hint="Voltas públicas, as mais recentes primeiro" />
+      {others.map((r) => (
+        <CommunityRouteCard key={r.id} route={r} />
       ))}
+      {source === 'supabase' && !others.length ? (
+        <Banner tone="info" title="Ainda não há voltas partilhadas">
+          <AppText color="textSecondary">Grava a tua próxima volta e sê o primeiro a partilhar.</AppText>
+        </Banner>
+      ) : null}
+
+      {showDemo && source === 'supabase' ? (
+        <View style={{ gap: spacing.md }}>
+          <SectionHeader title="Exemplos" hint="Dados de demonstração, para veres como fica" />
+          {demoRoutes.map((r) => (
+            <CommunityRouteCard key={r.id} route={r} demo />
+          ))}
+        </View>
+      ) : null}
+      {source === 'exemplos' ? (
+        <AppText variant="caption" color="textMuted">
+          Sem ligação ao servidor: a mostrar exemplos de demonstração.
+        </AppText>
+      ) : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-});
