@@ -92,13 +92,24 @@ export type MythicRoute = {
 export type CommunityRoute = {
   id: string;
   title: string;
+  description?: string;
   author: string;
   distanceKm: number;
-  surface: RoadSurface;
-  likes: number;
+  durationMin?: number;
+  surface: RoadSurface | null;
+  /** Média das estrelas (1–5); null sem classificações. */
+  avgStars: number | null;
+  ratings: number;
   photos: number;
+  /** Ponto de partida. */
   coord: LngLat;
   country: CountryCode;
+  /** Traçado (simplificado). */
+  geometry: LngLat[];
+  visibility: 'publica' | 'privada';
+  /** Gravada pelo utilizador atual. */
+  mine: boolean;
+  publishedAt?: string;
 };
 
 export type RequirementLevel = 'obrigatorio' | 'recomendado';

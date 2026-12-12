@@ -41,3 +41,24 @@ export function parseGpx(xml: string): { name?: string; points: LngLat[] } {
   }
   return { name, points: [] };
 }
+
+/** Exporta uma volta gravada (com tempos) para GPX 1.1. */
+export function trackToGpx(points: { coord: LngLat; at?: number }[], name = 'Volta APEXRide'): string {
+  const trkpts = points
+    .map(
+      (p) =>
+        `      <trkpt lat="${p.coord[1].toFixed(6)}" lon="${p.coord[0].toFixed(6)}">${p.at ? `<time>${new Date(p.at).toISOString()}</time>` : ''}</trkpt>`,
+    )
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="APEXRide" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${esc(name)}</name></metadata>
+  <trk>
+    <name>${esc(name)}</name>
+    <trkseg>
+${trkpts}
+    </trkseg>
+  </trk>
+</gpx>
+`;
+}

@@ -76,6 +76,6 @@ Decisão: tudo gratuito. Sem SMS nem WhatsApp Business API (exigem fornecedor pa
 1. Criar o projeto Supabase, aplicar a migração e ligar Auth (Apple/Google/e-mail).
 2. ✅ Estilo de mapa escuro e mapas offline da rota (OpenFreeMap). Antes de publicar nas lojas, Valhalla próprio em vez do servidor público.
 3. Ecrã do lado do contacto: ver a viagem e as chegadas em tempo real.
-4. Gravação de rotas, fotos georreferenciadas e publicação na comunidade.
+4. ✅ Gravação de voltas e publicação na comunidade: GPS filtrado (`services/recording/recorder.ts`: precisão ≤50 m, passos ≥15 m, saltos >260 km/h ignorados), simplificação Douglas–Peucker (~10 m) antes de enviar, `routes` com `source = 'comunidade'`, vista `v_community_routes` (RLS de quem pergunta), classificação por estrelas (`route_ratings`, sem votar na própria). Falta: fotos georreferenciadas.
 5. Validar a regulamentação de cada país e preencher `last_verified_at`.
 6. Fase 2: oficinas oficiais por marca ao longo da rota (`workshops_along_route()`).
