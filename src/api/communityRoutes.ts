@@ -20,6 +20,8 @@ type Row = {
   ratings: number;
   photos: number;
   coords: LngLat[] | null;
+  questions?: number;
+  pending_questions?: number;
 };
 
 function fromRow(r: Row): CommunityRoute {
@@ -41,6 +43,8 @@ function fromRow(r: Row): CommunityRoute {
     visibility: r.visibility === 'publica' ? 'publica' : 'privada',
     mine: !!r.is_mine,
     publishedAt: r.published_at ?? undefined,
+    questions: Number(r.questions ?? 0),
+    pendingQuestions: Number(r.pending_questions ?? 0),
   };
 }
 

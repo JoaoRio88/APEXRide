@@ -110,6 +110,10 @@ export type CommunityRoute = {
   /** Gravada pelo utilizador atual. */
   mine: boolean;
   publishedAt?: string;
+  /** Perguntas publicadas. */
+  questions?: number;
+  /** Perguntas à espera da minha aprovação (só nas minhas voltas). */
+  pendingQuestions?: number;
 };
 
 export type RequirementLevel = 'obrigatorio' | 'recomendado';

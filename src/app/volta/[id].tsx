@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useSession } from '@/api/auth';
 import { deleteRoute, myRating, rateRoute, setRouteVisibility, useCommunityRoutes } from '@/api/communityRoutes';
+import { QuestionsSection } from '@/components/community/QuestionsSection';
 import { StarRating } from '@/components/community/StarRating';
 import { surfaceColor } from '@/components/community/CommunityRouteCard';
 import { ApexMap } from '@/components/map/ApexMap';
@@ -132,6 +133,8 @@ export default function VoltaScreen() {
           />
         </>
       ) : null}
+
+      {source === 'supabase' ? <QuestionsSection route={route} userId={session?.user.id ?? null} /> : null}
 
       <GloveButton
         label="Exportar GPX"

@@ -43,6 +43,11 @@ export function CommunityRouteCard({ route, demo }: { route: CommunityRoute; dem
             ) : null}
             {route.surface ? <Tag label={`asfalto ${route.surface}`} color={surfaceColor[route.surface]} /> : null}
             {route.mine && route.visibility === 'privada' ? <Tag label="privada" /> : null}
+            {route.pendingQuestions ? (
+              <Tag label={`${route.pendingQuestions} ${route.pendingQuestions === 1 ? 'pergunta nova' : 'perguntas novas'}`} color={colors.warning} />
+            ) : route.questions ? (
+              <Tag label={`${route.questions} ${route.questions === 1 ? 'pergunta' : 'perguntas'}`} />
+            ) : null}
           </View>
         </View>
       </View>
