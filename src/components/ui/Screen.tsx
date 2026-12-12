@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
+import { AppHeader } from './AppHeader';
 import { AppText } from './AppText';
 
 type Props = {
@@ -11,9 +12,12 @@ type Props = {
   scroll?: boolean;
   children: ReactNode;
   contentStyle?: ViewStyle;
+  /** Cabeçalho fixo com o logótipo (abas principais). */
+  brand?: { subtitle?: string; right?: ReactNode } | true;
 };
 
-export function Screen({ title, subtitle, right, scroll = true, children, contentStyle }: Props) {
+export function Screen({ title, subtitle, right, scroll = true, children, contentStyle, brand }: Props) {
+  const brandBar = brand ? <AppHeader {...(brand === true ? {} : brand)} /> : null;
   const header = title ? (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
@@ -30,6 +34,7 @@ export function Screen({ title, subtitle, right, scroll = true, children, conten
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
+      {brandBar}
       {scroll ? (
         <ScrollView
           contentContainerStyle={[styles.content, contentStyle]}

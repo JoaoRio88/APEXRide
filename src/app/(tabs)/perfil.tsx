@@ -1,25 +1,31 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ComponentProps, useEffect, useMemo, useState } from 'react';
+import { useMythicRoutes } from '@/api/mythicRoutes';
+import { ApexMap } from '@/components/map/ApexMap';
+import { mythicPlanned } from '@/services/mythic';
 import { useSession } from '@/api/auth';
 import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppText, Banner, Card, GloveButton, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
+import { AppText, Banner, Card, GloveButton, HScroll, ProgressBar, Screen, SectionHeader } from '@/components/ui';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
 import { useAppState } from '@/state/AppState';
 import { placeById } from '@/data/mock/places';
 import { colors, radius, spacing, touch, typography } from '@/theme';
 
 /** Dados mock do perfil (substituídos pelo Supabase). */
-const stats = { km: 18420, countries: 4, routes: 37, octanas: 1260, level: 'Road Captain' };
-const bike = { brand: 'BMW', model: 'R 1300 GS', year: 2024, km: 21350 };
-const badges = [
-  { id: 'conquistador-n2', name: 'Conquistador N2', earned: true },
-  { id: 'senhor-do-douro', name: 'Senhor do Douro', earned: true },
-  { id: 'cruzador-fronteiras', name: 'Cruzador de Fronteiras', earned: true },
-  { id: 'rei-dos-picos', name: 'Rei dos Picos', earned: false },
+const stats = { km: 18420, countries: 4, routes: 37, octanas: 1260, level: 'Road Captain', levelNumber: 12 };
+const bike = { brand: 'BMW', model: 'R 1300 GS', year: 2024, km: 21350, serviceEveryKm: 10000, nextServiceInKm: 1200 };
+/** Rotas míticas já feitas (desenhadas no "Meu mapa de rotas"). */
+const riddenMythic = ['n2', 'n222', 'rota-norte'];
+type Badge = { id: string; name: string; detail: string; icon: ComponentProps<typeof MaterialCommunityIcons>['name']; earned: boolean; progress?: number };
+const badges: Badge[] = [
+  { id: 'conquistador-n2', name: 'Conquistador N2', detail: '739 km', icon: 'road-variant', earned: true },
+  { id: 'senhor-do-douro', name: 'Senhor do Douro', detail: 'N222', icon: 'fruit-grapes', earned: true },
+  { id: 'cruzador-fronteiras', name: 'Cruzador de Fronteiras', detail: '3 países', icon: 'passport', earned: true },
+  { id: 'rei-dos-picos', name: 'Rei dos Picos', detail: 'Espanha', icon: 'image-filter-hdr', earned: false, progress: 0.35 },
 ];
 
 export default function PerfilScreen() {
@@ -47,6 +53,18 @@ export default function PerfilScreen() {
       .catch((e) => console.warn('[perfil] contacto', e));
   }, [userId, dispatch]);
 
+  const [showDealers, setShowDealers] = useState(false);
+  const riderName = session?.user.email?.split('@')[0] ?? 'Motard';
+  const mythic = useMythicRoutes();
+  const riddenLines = useMemo(
+    () =>
+      mythic
+        .filter((r) => riddenMythic.includes(r.id))
+        .map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.primary, width: 4 })),
+    [mythic],
+  );
+  const nextBadge = badges.find((b) => !b.earned);
+
   const save = async () => {
     if (!userId) return;
     setSaving(true);
@@ -62,39 +80,103 @@ export default function PerfilScreen() {
   };
 
   return (
-    <Screen title="Perfil & Garagem" subtitle={`Nível: ${stats.level}`}>
-      <AccountCard />
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        <Metric value={(stats.km / 1000).toFixed(1).replace('.', ',')} label="mil km percorridos" color={colors.route} />
-        <Metric value={String(stats.countries)} label="países" />
-        <Metric value={String(stats.octanas)} label="octanas" color={colors.primary} />
-      </View>
+    <Screen brand title="O Meu Perfil & Garagem" subtitle="Painel do motard">
+      <Card>
+        <View style={styles.rider}>
+          <View style={styles.avatar}>
+            <AppText variant="h2" style={{ color: colors.onPrimary }}>
+              {riderName.slice(0, 1).toUpperCase()}
+            </AppText>
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="h2" numberOfLines={1}>
+              {riderName}
+            </AppText>
+            <AppText variant="bodyStrong" color="primary">
+              {stats.level} ★
+            </AppText>
+            <AppText variant="caption" color="textSecondary">
+              Nível {stats.levelNumber} · {stats.km.toLocaleString('pt-PT')} km · {stats.octanas} octanas
+            </AppText>
+          </View>
+        </View>
+        <AppText variant="h3">O meu mapa de rotas</AppText>
+        <ApexMap
+          lines={riddenLines}
+          height={200}
+          fitTo={riddenLines.flatMap((l) => l.coords)}
+          hint={`${stats.routes} rotas concluídas · ${stats.countries} países`}
+        />
+      </Card>
 
-      <SectionHeader title="Passaporte" hint="Crachás ganhos ao completar rotas míticas" />
-      <View style={styles.badges}>
+      <Card>
+        <AppText variant="h3">A minha mota</AppText>
+        <View style={styles.rider}>
+          <View style={styles.bikeIcon}>
+            <MaterialCommunityIcons name="motorbike" size={48} color={colors.text} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="h2">
+              {bike.brand} {bike.model}
+            </AppText>
+            <AppText variant="caption" color="textSecondary">
+              {bike.year} · {bike.km.toLocaleString('pt-PT')} km
+            </AppText>
+          </View>
+        </View>
+        <View style={styles.consent}>
+          <AppText variant="bodyStrong" style={{ flex: 1 }}>
+            Mostrar oficinas {bike.brand} na rota
+          </AppText>
+          <Switch
+            value={showDealers}
+            onValueChange={setShowDealers}
+            trackColor={{ true: colors.success, false: colors.surfaceRaised }}
+            thumbColor="#FFFFFF"
+            style={{ transform: [{ scale: 1.3 }] }}
+            accessibilityLabel={`Mostrar oficinas ${bike.brand} na rota`}
+          />
+        </View>
+        {showDealers ? (
+          <AppText variant="caption" color="textMuted">
+            As oficinas oficiais ao longo da rota chegam numa próxima versão.
+          </AppText>
+        ) : null}
+        <View style={styles.divider} />
+        <AppText color="textSecondary">
+          Próxima revisão:{' '}
+          <AppText variant="bodyStrong">em {bike.nextServiceInKm.toLocaleString('pt-PT')} km</AppText>
+        </AppText>
+        <ProgressBar value={1 - bike.nextServiceInKm / bike.serviceEveryKm} />
+      </Card>
+
+      <SectionHeader title="Conquistas e selos" hint="Passaporte de viagem" />
+      <HScroll>
         {badges.map((b) => (
-          <View key={b.id} style={[styles.badge, !b.earned && { opacity: 0.35 }]}>
-            <Ionicons name="ribbon" size={32} color={b.earned ? colors.primary : colors.textMuted} />
-            <AppText variant="caption" style={{ textAlign: 'center' }}>
+          <View key={b.id} style={[styles.badge, !b.earned && { opacity: 0.5 }]} accessibilityLabel={`${b.name}${b.earned ? '' : ', por conquistar'}`}>
+            <View style={[styles.medal, { borderColor: b.earned ? colors.primary : colors.border }]}>
+              <MaterialCommunityIcons name={b.icon} size={44} color={b.earned ? colors.primary : colors.textMuted} />
+            </View>
+            <AppText variant="label" style={{ textAlign: 'center' }} numberOfLines={2}>
               {b.name}
+            </AppText>
+            <AppText variant="caption" color="textSecondary">
+              {b.detail}
             </AppText>
           </View>
         ))}
-      </View>
-
-      <SectionHeader title="Garagem" />
-      <Card accent={colors.route}>
-        <AppText variant="h3">
-          {bike.brand} {bike.model}
-        </AppText>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Tag label={String(bike.year)} color={colors.text} />
-          <Tag label={`${bike.km.toLocaleString('pt-PT')} km`} color={colors.text} />
+      </HScroll>
+      {nextBadge ? (
+        <View style={{ gap: spacing.xs }}>
+          <AppText color="textSecondary">
+            Próximo selo: <AppText variant="bodyStrong">{nextBadge.name} ({Math.round((nextBadge.progress ?? 0) * 100)}%)</AppText>
+          </AppText>
+          <ProgressBar value={nextBadge.progress ?? 0} color={colors.primary} />
         </View>
-        <AppText variant="caption" color="textSecondary">
-          Fase 2: destacar oficinas oficiais {bike.brand} ao longo das rotas planeadas.
-        </AppText>
-      </Card>
+      ) : null}
+
+      <SectionHeader title="Conta" />
+      <AccountCard />
 
       <SectionHeader title="Mapas offline" hint="Guardados no telemóvel para rodar sem rede" />
       <OfflineMapsCard />
@@ -164,18 +246,19 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 }
 
 const styles = StyleSheet.create({
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  badge: {
-    width: '47%',
-    minHeight: 96,
+  rider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  bikeIcon: { width: 72, height: 64, borderRadius: radius.md, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.xs },
+  badge: { width: 120, alignItems: 'center', gap: spacing.xs },
+  medal: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 3,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
   },
   input: {
     minHeight: touch.glove,

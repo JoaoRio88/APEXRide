@@ -8,3 +8,8 @@ export { Screen } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { Tag } from './Tag';
 export { ToggleRow } from './ToggleRow';
+export { AppHeader } from './AppHeader';
+export { HScroll } from './HScroll';
+export { IconButton } from './IconButton';
+export { PillToggle } from './PillToggle';
+export { ProgressBar } from './ProgressBar';

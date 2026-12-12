@@ -2,12 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { ApexMap } from '@/components/map/ApexMap';
-import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
+import { RouteThumb } from '@/components/map/RouteThumb';
+import { AppText, Banner, Card, ChipGroup, GloveButton, Screen, Tag } from '@/components/ui';
 import { rideHistory } from '@/data/mock/community';
 import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
-import type { LngLat, Place, RoadType, TimeWindow } from '@/domain/types';
+import type { CafeSuggestion, LngLat, Place, RoadType, TimeWindow } from '@/domain/types';
 import { ANTI_REPEAT_DAYS, roadTypeProfile, suggestCafeRides, timeWindowRange } from '@/services/cafeIdea';
 import { nearestPlace } from '@/services/pois';
 import { useAppState } from '@/state/AppState';
@@ -18,6 +18,8 @@ import { wigglyLine } from '@/utils/geo';
 
 const WINDOWS: TimeWindow[] = ['30m', '1h', '1h30', '2h', '3h+'];
 const ROADS: RoadType[] = ['curvas', 'nacionais', 'rapido'];
+/** Sugestões mostradas de cada vez; "Sortear outra" passa às seguintes. */
+const PAGE = 3;
 
 export default function CafeScreen() {
   const { coord, source } = useCurrentLocation();
@@ -25,36 +27,35 @@ export default function CafeScreen() {
   const [window, setWindow] = useState<TimeWindow>('1h30');
   const [roadType, setRoadType] = useState<RoadType>('curvas');
   const [seed, setSeed] = useState(() => Date.now());
-  const [index, setIndex] = useState(0);
+  const [page, setPage] = useState(0);
 
   const suggestions = useMemo(
     () => suggestCafeRides({ origin: coord, window, roadType, history: rideHistory, seed }),
     [coord, window, roadType, seed],
   );
-  const current = suggestions.length ? suggestions[index % suggestions.length] : null;
+  const pages = Math.max(1, Math.ceil(suggestions.length / PAGE));
+  const visible = suggestions.slice((page % pages) * PAGE, (page % pages) * PAGE + PAGE);
   const excluded = rideHistory
     .filter((h) => Date.now() - new Date(h.rodeOn).getTime() < ANTI_REPEAT_DAYS * 86400000)
     .map((h) => places.find((p) => p.id === h.placeId)?.name)
     .filter(Boolean);
 
   const reroll = () => {
-    if (suggestions.length > 1 && index + 1 < suggestions.length) setIndex(index + 1);
+    if (page + 1 < pages) setPage(page + 1);
     else {
       setSeed(Date.now());
-      setIndex(0);
+      setPage(0);
     }
   };
 
   const reset = (fn: () => void) => {
     fn();
-    setIndex(0);
+    setPage(0);
   };
 
   const origin: LngLat = coord;
-  const line = current ? [...wigglyLine(origin, current.destination.coord, 0.02, 2), ...wigglyLine(current.destination.coord, origin, -0.02, 2)] : [];
 
-  const openInPlanner = () => {
-    if (!current) return;
+  const openInPlanner = (current: CafeSuggestion) => {
     const start: Place = nearestPlace(origin, 30) ?? { id: 'aqui', name: 'Posição atual', region: '', country: 'PT', coord: origin };
     const dest: Place =
       'region' in current.destination
@@ -67,54 +68,62 @@ export default function CafeScreen() {
   };
 
   return (
-    <Screen title="Ideia de Café" subtitle="Quanto tempo tens? Nós escolhemos a volta.">
-      <SectionHeader title="Tempo disponível" hint="Ida e volta, a partir de onde estás" />
-      <ChipGroup<TimeWindow>
-        accessibilityLabel="Tempo disponível"
-        value={window}
-        onChange={(v) => reset(() => setWindow(v))}
-        options={WINDOWS.map((w) => ({ value: w, label: timeWindowRange[w].label }))}
-      />
-      <SectionHeader title="Tipo de estrada" />
-      <ChipGroup<RoadType>
-        accessibilityLabel="Tipo de estrada"
-        value={roadType}
-        onChange={(v) => reset(() => setRoadType(v))}
-        options={ROADS.map((r) => ({ value: r, label: roadTypeProfile[r].label }))}
-      />
+    <Screen brand title="Ideia de Café" subtitle="Apetece-me dar um giro! Quanto tempo tens?">
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Ionicons name="timer-outline" size={24} color={colors.text} />
+          <AppText variant="h3">{timeWindowRange[window].label} disponíveis</AppText>
+        </View>
+        <ChipGroup<TimeWindow>
+          accessibilityLabel="Tempo disponível"
+          value={window}
+          onChange={(v) => reset(() => setWindow(v))}
+          options={WINDOWS.map((w) => ({ value: w, label: timeWindowRange[w].label }))}
+        />
+        <AppText variant="label" color="textSecondary" style={{ marginTop: spacing.sm }}>
+          Tipo de estrada
+        </AppText>
+        <ChipGroup<RoadType>
+          accessibilityLabel="Tipo de estrada"
+          value={roadType}
+          onChange={(v) => reset(() => setRoadType(v))}
+          options={ROADS.map((r) => ({ value: r, label: roadTypeProfile[r].label }))}
+        />
+        <AppText variant="caption" color="textMuted">
+          Ida e volta a partir de {source === 'gps' ? 'onde estás' : 'Porto (demo, sem GPS)'}.
+        </AppText>
+      </Card>
 
-      {current ? (
-        <>
-          <ApexMap
-            lines={[{ id: 'loop', coords: line, color: colors.route, width: 5 }]}
-            points={[
-              { id: 'me', coord: origin, color: colors.success, label: source === 'gps' ? 'Estás aqui' : 'Porto (demo)' },
-              { id: 'dest', coord: current.destination.coord, color: colors.primary, label: current.destination.name, size: 20 },
-            ]}
-            fitTo={[origin, current.destination.coord]}
-            height={240}
-          />
-          <Card accent={colors.primary}>
-            <AppText variant="caption" color="textSecondary">
-              Sugestão {(index % suggestions.length) + 1} de {suggestions.length}
-            </AppText>
-            <AppText variant="h2">
-              {countryFlags[current.destination.country]} {current.destination.name}
-            </AppText>
-            <AppText color="textSecondary">{current.pitch}</AppText>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <Metric value={formatKm(current.roundTripKm)} label="ida e volta" color={colors.route} />
-              <Metric value={formatDuration(current.roundTripMin)} label="a rodar" />
-            </View>
-          </Card>
-          <GloveButton label="Sortear outra sugestão" icon="shuffle" size="hero" onPress={reroll} />
-          <GloveButton label="Levar para o Planeador" icon="map" variant="secondary" onPress={openInPlanner} />
-        </>
+      {visible.length ? (
+        visible.map((s) => {
+          // Miniatura ilustrativa: ida por um lado, volta pelo outro.
+          const loop = [...wigglyLine(origin, s.destination.coord, 0.05, 0.5), ...wigglyLine(s.destination.coord, origin, 0.03, 1.5)];
+          return (
+            <Card key={s.destination.id}>
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <RouteThumb coords={loop} width={104} height={104} />
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                  <AppText variant="h3" numberOfLines={2}>
+                    {countryFlags[s.destination.country]} {s.destination.name}
+                  </AppText>
+                  <AppText variant="caption" color="textSecondary">
+                    {formatDuration(s.roundTripMin / 2)} ida · {formatKm(s.roundTripKm)} ida e volta
+                  </AppText>
+                  <Tag label={roadTypeProfile[s.roadType].label} color={colors.success} />
+                </View>
+              </View>
+              <AppText color="textSecondary">{s.pitch}</AppText>
+              <GloveButton label="Ver rota / Ir" icon="arrow-forward" variant="ghost" onPress={() => openInPlanner(s)} />
+            </Card>
+          );
+        })
       ) : (
         <Banner tone="info" title="Sem sugestões para esta janela">
           <AppText color="textSecondary">Experimenta outro tempo ou tipo de estrada.</AppText>
         </Banner>
       )}
+
+      <GloveButton label="Sortear outra sugestão" icon="shuffle" size="hero" onPress={reroll} disabled={!suggestions.length} />
 
       {excluded.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>

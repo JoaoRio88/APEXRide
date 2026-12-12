@@ -10,7 +10,10 @@ const icon =
   (name: IconName) =>
   ({ color }: { color: ColorValue }) => <Ionicons name={name} size={28} color={(color ?? colors.textSecondary) as string} />;
 
-/** Navegação inferior "Modo Luvas": barra alta (72px + safe area), ícones de 28px e rótulos legíveis. */
+/**
+ * Navegação inferior "Modo Luvas": 5 abas, barra alta (72px + safe area), ícones de 28px
+ * e rótulos legíveis. Cada aba tem ~78px de largura num ecrã de 390px.
+ */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   return (
@@ -26,15 +29,16 @@ export default function TabsLayout() {
           paddingTop: 8,
           paddingBottom: insets.bottom + 8,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', letterSpacing: -0.2 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700', letterSpacing: -0.3 },
         tabBarItemStyle: { minHeight: 56, paddingHorizontal: 0 },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Explorar', tabBarIcon: icon('compass') }} />
-      <Tabs.Screen name="planeador" options={{ title: 'Planeador', tabBarIcon: icon('map') }} />
+      <Tabs.Screen name="planeador" options={{ title: 'Planeador', tabBarIcon: icon('navigate') }} />
       <Tabs.Screen name="cafe" options={{ title: 'Ideia de Café', tabBarIcon: icon('cafe') }} />
-      <Tabs.Screen name="perfil" options={{ title: 'Perfil & Garagem', tabBarIcon: icon('person-circle') }} />
+      <Tabs.Screen name="comunidade" options={{ title: 'Comunidade', tabBarIcon: icon('people') }} />
+      <Tabs.Screen name="perfil" options={{ title: 'Perfil', tabBarIcon: icon('person') }} />
     </Tabs>
   );
 }
