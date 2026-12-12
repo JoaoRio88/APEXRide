@@ -32,7 +32,16 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "A APEXRide usa a tua localização para planear rotas e sugerir a Ideia de Café.",
-          "locationAlwaysAndWhenInUsePermission": "Com uma viagem ativa, a APEXRide deteta a chegada ao fim de cada etapa para avisar o teu contacto de confiança."
+          "locationAlwaysAndWhenInUsePermission": "Com uma viagem ativa, a APEXRide deteta a chegada ao fim de cada etapa para avisar o teu contacto de confiança.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF5E1A"
         }
       ]
     ],
@@ -42,6 +51,11 @@
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#13171A"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "353f9895-8234-4423-89a6-1e8ca41a22f0"
+      }
     }
   }
 }

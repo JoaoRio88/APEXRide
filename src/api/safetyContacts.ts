@@ -6,7 +6,7 @@ type Row = {
   id: string;
   name: string;
   phone_e164: string;
-  channel: TrustedContact['channel'];
+  contact_user_id: string | null;
   message_template: string;
   consent_given_at: string | null;
 };
@@ -15,16 +15,25 @@ export async function loadSafetyContact(userId: string): Promise<TrustedContact 
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('safety_contacts')
-    .select('id, name, phone_e164, channel, message_template, consent_given_at')
+    .select('id, name, phone_e164, contact_user_id, message_template, consent_given_at')
     .eq('user_id', userId)
     .eq('active', true)
     .maybeSingle<Row>();
   if (error) throw error;
   if (!data) return null;
+  let linkedName: string | null = null;
+  if (data.contact_user_id) {
+    const { data: p } = await supabase
+      .from('profiles')
+      .select('display_name, username')
+      .eq('id', data.contact_user_id)
+      .maybeSingle<{ display_name: string | null; username: string }>();
+    linkedName = p?.display_name ?? p?.username ?? 'conta ligada';
+  }
   return {
     name: data.name,
     phone: data.phone_e164,
-    channel: data.channel,
+    linkedName,
     template: data.message_template,
     consentGiven: !!data.consent_given_at,
   };
@@ -41,7 +50,7 @@ export async function saveSafetyContact(userId: string, c: TrustedContact): Prom
     user_id: userId,
     name: c.name.trim(),
     phone_e164: phone,
-    channel: c.channel,
+    channel: 'whatsapp' as const,
     message_template: c.template,
     consent_given_at: c.consentGiven ? new Date().toISOString() : null,
     active: true,
@@ -64,4 +73,26 @@ export async function saveSafetyContact(userId: string, c: TrustedContact): Prom
     const { error } = await supabase.from('safety_contacts').insert(payload);
     if (error) throw error;
   }
+}
+
+/** Código pessoal para outra pessoa me adicionar como contacto (avisos pela app). */
+export async function myLinkCode(): Promise<string> {
+  if (!supabase) throw new Error('Backend não configurado');
+  const { data, error } = await supabase.rpc('my_link_code');
+  if (error) throw error;
+  return data as string;
+}
+
+/** Liga o meu contacto ativo à conta APEXRide de quem me deu o código. Devolve o nome dessa conta. */
+export async function linkContactByCode(code: string): Promise<string> {
+  if (!supabase) throw new Error('Backend não configurado');
+  const { data, error } = await supabase.rpc('link_contact_by_code', { p_code: code });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function unlinkContact(): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.rpc('unlink_contact');
+  if (error) throw error;
 }

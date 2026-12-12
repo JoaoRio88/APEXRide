@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { ApexMap, MapPoint } from '@/components/map/ApexMap';
@@ -6,7 +7,7 @@ import { BorderAlert } from '@/components/planner/BorderAlert';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
 import { WaypointList } from '@/components/planner/WaypointList';
-import { AppText, Banner, Card, GloveButton, Metric, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
+import { AppText, Card, GloveButton, Metric, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import { poiCategoryLabel } from '@/data/mock/pois';
@@ -14,6 +15,8 @@ import { routeToGpx } from '@/services/gpx';
 import { nearestPlace, poisAlongRoute } from '@/services/pois';
 import { planRoute } from '@/services/routing';
 import { shareGpx } from '@/platform/share';
+import { startTrip } from '@/api/tripRunner';
+import { useActiveTrip } from '@/state/useActiveTrip';
 import { useAppState } from '@/state/AppState';
 import { colors, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
@@ -23,6 +26,8 @@ export default function PlaneadorScreen() {
   const { waypoints, prefs, route } = state;
   const [loading, setLoading] = useState(false);
   const [tapNote, setTapNote] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const { trip: activeTrip } = useActiveTrip();
 
   const townDots: MapPoint[] = places
     .filter((p) => !waypoints.some((w) => w.place.id === p.id))
@@ -61,6 +66,19 @@ export default function PlaneadorScreen() {
     }
   };
 
+  const begin = async () => {
+    if (!route) return;
+    setStarting(true);
+    try {
+      await startTrip(route, state.contact, state.notifyPerStage);
+      router.push('/viagem');
+    } catch (e) {
+      Alert.alert('Não foi possível iniciar a viagem', e instanceof Error ? e.message : String(e));
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const exportGpx = async () => {
     if (!route) return;
     const name = `APEXRide ${waypoints[0]?.place.name} - ${waypoints[waypoints.length - 1]?.place.name}`;
@@ -69,6 +87,9 @@ export default function PlaneadorScreen() {
 
   return (
     <Screen title="Planeador" subtitle="Origem, paragens e destino — por pesquisa ou toque no mapa">
+      {activeTrip?.status === 'ativa' ? (
+        <GloveButton label="Voltar à viagem em curso" icon="navigate-circle" variant="success" onPress={() => router.push('/viagem')} />
+      ) : null}
       <PlaceSearch
         placeholder={waypoints.length ? 'Adicionar paragem ou destino…' : 'De onde partes?'}
         onPick={(place) => dispatch({ type: 'addWaypoint', place })}
@@ -174,11 +195,16 @@ export default function PlaneadorScreen() {
             <GloveButton label="Exportar GPX" icon="download" variant="secondary" onPress={exportGpx} style={{ flex: 1 }} />
             <GloveButton label="Limpar" icon="close" variant="ghost" onPress={() => dispatch({ type: 'clear' })} style={{ flex: 1 }} />
           </View>
-          <Banner tone="info" title="Navegação guiada">
-            <AppText color="textSecondary">
-              Iniciar a viagem com navegação e deteção de chegada por etapa entra na próxima iteração.
-            </AppText>
-          </Banner>
+          <GloveButton
+            label="Iniciar viagem"
+            icon="flag"
+            size="hero"
+            variant="success"
+            loading={starting}
+            disabled={activeTrip?.status === 'ativa'}
+            onPress={begin}
+            accessibilityHint="Segue as etapas por GPS e avisa o contacto à chegada"
+          />
         </>
       ) : null}
     </Screen>

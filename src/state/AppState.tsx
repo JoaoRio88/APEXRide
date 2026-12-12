@@ -35,7 +35,6 @@ const initial: State = {
   contact: {
     name: '',
     phone: '',
-    channel: 'whatsapp',
     template: DEFAULT_ARRIVAL_TEMPLATE,
     consentGiven: false,
   },

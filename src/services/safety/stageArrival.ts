@@ -7,7 +7,8 @@ export const DEFAULT_ARRIVAL_TEMPLATE = 'Chegou a [Localidade], está tudo bem, 
 export type TrustedContact = {
   name: string;
   phone: string; // E.164, ex: +351912345678
-  channel: 'whatsapp' | 'sms' | 'push';
+  /** Nome da conta APEXRide do contacto, se estiver ligada (recebe push gratuito). */
+  linkedName?: string | null;
   template: string;
   /** Consentimento explícito do utilizador (e confirmação do contacto, em produção). */
   consentGiven: boolean;
@@ -45,23 +46,4 @@ export function updateArrival(
 
 export function arrivalMessage(contact: TrustedContact, destination: Place): string {
   return fillTemplate(contact.template || DEFAULT_ARRIVAL_TEMPLATE, { Localidade: destination.name });
-}
-
-/**
- * Envia o aviso através da Edge Function `notify-stage-arrival` (Supabase), que fala
- * com o fornecedor (WhatsApp Business / SMS). A app nunca guarda credenciais do fornecedor.
- */
-export async function sendArrivalNotice(args: {
-  functionsUrl: string;
-  accessToken: string;
-  tripId: string;
-  stageIndex: number;
-  message: string;
-}): Promise<void> {
-  const res = await fetch(`${args.functionsUrl}/notify-stage-arrival`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${args.accessToken}` },
-    body: JSON.stringify({ trip_id: args.tripId, stage_index: args.stageIndex, message: args.message }),
-  });
-  if (!res.ok) throw new Error(`Falha ao avisar contacto (${res.status})`);
 }

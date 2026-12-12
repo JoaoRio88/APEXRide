@@ -1,3 +1,8 @@
+// Regista a tarefa de GPS em segundo plano antes de qualquer ecrã.
+import '@/platform/locationTracking';
+import { useEffect } from 'react';
+import { usePushRegistration } from '@/api/pushTokens';
+import { listenNotificationTaps } from '@/platform/notifications';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -5,6 +10,8 @@ import { AppStateProvider } from '@/state/AppState';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
+  useEffect(() => listenNotificationTaps(), []);
+  usePushRegistration();
   return (
     <SafeAreaProvider>
       <AppStateProvider>
@@ -20,6 +27,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="rota/[id]" options={{ title: 'Rota mítica' }} />
           <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+          <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
       </AppStateProvider>
     </SafeAreaProvider>

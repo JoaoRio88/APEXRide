@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { useSession } from '@/api/auth';
 import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
 import { AccountCard } from '@/components/profile/AccountCard';
+import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
+import { AppText, Banner, Card, GloveButton, Metric, Screen, SectionHeader, Tag } from '@/components/ui';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
 import { useAppState } from '@/state/AppState';
 import { placeById } from '@/data/mock/places';
@@ -31,12 +32,17 @@ export default function PerfilScreen() {
   const userId = session?.user.id;
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [savedOnce, setSavedOnce] = useState(false);
 
   // Carrega o contacto guardado quando há sessão.
   useEffect(() => {
     if (!userId) return;
     loadSafetyContact(userId)
-      .then((c) => c && dispatch({ type: 'setContact', contact: c }))
+      .then((c) => {
+        if (!c) return;
+        dispatch({ type: 'setContact', contact: c });
+        setSavedOnce(true);
+      })
       .catch((e) => console.warn('[perfil] contacto', e));
   }, [userId, dispatch]);
 
@@ -46,6 +52,7 @@ export default function PerfilScreen() {
     try {
       await saveSafetyContact(userId, contact);
       setSaved('Contacto guardado.');
+      setSavedOnce(true);
     } catch (e) {
       setSaved(e instanceof Error ? e.message : String(e));
     } finally {
@@ -92,18 +99,6 @@ export default function PerfilScreen() {
       <Card accent={contact.consentGiven ? colors.success : colors.border}>
         <Field label="Nome" value={contact.name} onChange={(v) => set({ name: v })} placeholder="Ex.: Rita" />
         <Field label="Telemóvel" value={contact.phone} onChange={(v) => set({ phone: v })} keyboard="phone-pad" placeholder="+351 9xx xxx xxx" />
-        <AppText variant="label" color="textSecondary">
-          Canal
-        </AppText>
-        <ChipGroup
-          value={contact.channel}
-          onChange={(v) => set({ channel: v })}
-          options={[
-            { value: 'whatsapp', label: 'WhatsApp' },
-            { value: 'sms', label: 'SMS' },
-            { value: 'push', label: 'Push' },
-          ]}
-        />
         <Field label="Mensagem" value={contact.template} onChange={(v) => set({ template: v })} multiline placeholder={DEFAULT_ARRIVAL_TEMPLATE} />
         <AppText variant="caption" color="textSecondary">
           Pré-visualização: “{arrivalMessage(contact, placeById('braganca'))}”
@@ -129,6 +124,13 @@ export default function PerfilScreen() {
         <AppText variant="caption" color={saved === 'Contacto guardado.' ? 'success' : 'warning'}>
           {saved}
         </AppText>
+      ) : null}
+      {userId ? (
+        <AppLinkCard
+          linkedName={contact.linkedName}
+          contactSaved={savedOnce}
+          onLinked={(name) => dispatch({ type: 'setContact', contact: { ...contact, linkedName: name } })}
+        />
       ) : null}
       {contact.consentGiven && !contact.phone ? (
         <Banner tone="warning" title="Falta o número do contacto" />
