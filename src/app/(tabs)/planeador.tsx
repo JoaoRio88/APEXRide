@@ -5,6 +5,7 @@ import { Alert, View } from 'react-native';
 import { ApexMap, MapPoint } from '@/components/map/ApexMap';
 import { BorderAlert } from '@/components/planner/BorderAlert';
 import { OfflineRouteCard } from '@/components/planner/OfflineRouteCard';
+import { RouteWeather } from '@/components/planner/RouteWeather';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
 import { WaypointList } from '@/components/planner/WaypointList';
@@ -184,6 +185,9 @@ export default function PlaneadorScreen() {
           ) : null}
 
           <BorderAlert route={route} />
+
+          <SectionHeader title="Tempo na rota" hint="Previsão à hora prevista de passagem em cada etapa" />
+          <RouteWeather route={route} />
 
           <SectionHeader title="Etapas" hint="Cada paragem fecha uma etapa" />
           <ToggleRow
