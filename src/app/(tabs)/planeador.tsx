@@ -150,7 +150,21 @@ export default function PlaneadorScreen() {
           </View>
           {route.engine === 'mock' ? (
             <AppText variant="caption" color="textMuted">
-              Estimativa local (motor de rotas ainda não ligado).
+              Sem ligação ao motor de rotas: distância e tempo estimados.
+            </AppText>
+          ) : (
+            <AppText variant="caption" color="textMuted">
+              Rota: Valhalla · Dados © OpenStreetMap contributors
+            </AppText>
+          )}
+          {route.engine === 'valhalla' && prefs.avoidTolls && route.hasTolls ? (
+            <AppText variant="caption" color="warning">
+              Não foi possível evitar todas as portagens neste percurso.
+            </AppText>
+          ) : null}
+          {route.engine === 'valhalla' && prefs.avoidMotorways && route.hasHighways ? (
+            <AppText variant="caption" color="warning">
+              Há troços de autoestrada sem alternativa razoável.
             </AppText>
           ) : null}
 

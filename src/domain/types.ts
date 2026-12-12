@@ -67,6 +67,9 @@ export type PlannedRoute = {
   preferences: RoadPreferences;
   /** De onde veio o cálculo: motor real ou estimativa local. */
   engine: 'valhalla' | 'mock';
+  /** Avisos do motor real (ex.: não foi possível evitar portagens). */
+  hasTolls?: boolean;
+  hasHighways?: boolean;
 };
 
 export type RoadSurface = 'excelente' | 'bom' | 'irregular' | 'mau';

@@ -33,7 +33,7 @@ Os serviços importam com caminhos relativos e não dependem de React Native, pa
 | Peça | Online | Offline |
 | --- | --- | --- |
 | Mapa | Tiles vetoriais OSM (Protomaps/PMTiles numa CDN, estilo escuro APEXRide) | `OfflineManager.createPack` por região (`components/map/offline.ts`) |
-| Routing | Servidor Valhalla próprio (Docker `ghcr.io/valhalla/valhalla`, extrato Geofabrik da Península + França) | Tiles Valhalla por região no dispositivo (módulo nativo, Fase 2); até lá, estimativa local |
+| Routing | MVP: servidor público do FOSSGIS (`valhalla1.openstreetmap.de`, grátis, máx. 1 pedido/s, uso comercial só se não for parte essencial do serviço). Produção: Valhalla próprio (Docker `ghcr.io/valhalla/valhalla`, extrato Geofabrik da Península + França), p. ex. numa VM gratuita (Oracle Cloud Always Free) | Tiles Valhalla por região no dispositivo (módulo nativo, Fase 2); até lá, estimativa local |
 | Fronteiras | `route_countries()` no PostGIS | GeoJSON simplificado (Natural Earth 1:10m) embutido |
 | Regulamentação | Tabela `country_regulations` | Cópia local sincronizada no arranque |
 | POIs | `pois_along_route()` | Pacote de POIs por região descarregado com o mapa |
@@ -74,7 +74,7 @@ Decisão: tudo gratuito. Sem SMS nem WhatsApp Business API (exigem fornecedor pa
 ## Próximos passos
 
 1. Criar o projeto Supabase, aplicar a migração e ligar Auth (Apple/Google/e-mail).
-2. Montar o servidor Valhalla e o estilo de mapa escuro; definir `EXPO_PUBLIC_VALHALLA_URL` e `EXPO_PUBLIC_MAP_STYLE_URL`.
+2. Estilo de mapa escuro e mapas offline (`EXPO_PUBLIC_MAP_STYLE_URL`); antes de publicar nas lojas, Valhalla próprio em vez do servidor público.
 3. Ecrã do lado do contacto: ver a viagem e as chegadas em tempo real.
 4. Gravação de rotas, fotos georreferenciadas e publicação na comunidade.
 5. Validar a regulamentação de cada país e preencher `last_verified_at`.

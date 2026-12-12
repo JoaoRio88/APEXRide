@@ -135,3 +135,31 @@ test('viagem: chegada a cada etapa avança e fecha no fim', async () => {
   assert.equal(trip.status, 'concluida');
   assert.ok(trip.travelledKm > 0);
 });
+
+test('Valhalla: resposta real é convertida em etapas e avisos', async () => {
+  const { parseValhallaResponse } = await import('../routing/valhalla');
+  // Forma da resposta do servidor público (Régua → Pinhão, perfil motorcycle), encurtada.
+  const json = {
+    trip: {
+      legs: [{ shape: '_izlhA~rlgdF_{geC~ywl@', summary: { length: 27.393, time: 2260.505, has_toll: false, has_highway: false } }],
+      summary: { length: 27.393, time: 2260.505, has_toll: false, has_highway: false },
+    },
+  };
+  const r = parseValhallaResponse(json, [placeById('regua'), placeById('pinhao')], prefs);
+  assert.equal(r.engine, 'valhalla');
+  assert.equal(r.stages.length, 1);
+  assert.equal(Math.round(r.distanceKm), 27);
+  assert.equal(Math.round(r.durationMin), 38);
+  assert.equal(r.hasTolls, false);
+});
+
+test('Valhalla: no máximo 1 pedido por segundo', async () => {
+  const { createThrottle } = await import('../routing/valhalla');
+  let clock = 0;
+  const waits: number[] = [];
+  const throttle = createThrottle(1100, () => clock, async (ms) => { waits.push(ms); clock += ms; });
+  await throttle();
+  await throttle();
+  await throttle();
+  assert.deepEqual(waits, [1100, 1100]);
+});
