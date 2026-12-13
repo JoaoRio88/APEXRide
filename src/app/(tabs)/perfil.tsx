@@ -12,6 +12,7 @@ import { loadSafetyContact, saveSafetyContact } from '@/api/safetyContacts';
 import { HeaderActions } from '@/components/HeaderActions';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
+import { CrashSettings } from '@/components/profile/CrashSettings';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { AppText, Banner, Card, Collapsible, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
@@ -300,6 +301,10 @@ export default function PerfilScreen() {
           />
         </Collapsible>
       ) : null}
+
+      <Collapsible title="Deteção de queda" icon="pulse-outline" accent={colors.warning} summary="Contagem de 30 s e aviso ao contacto">
+        <CrashSettings />
+      </Collapsible>
 
       <SectionHeader title="Conta" action={{ label: 'Privacidade', onPress: () => router.push('/privacidade') }} />
       <AccountCard />

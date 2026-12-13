@@ -20,6 +20,8 @@ import { useCurrentLocation } from '@/state/useCurrentLocation';
 import { usePlanDestination } from '@/state/usePlanDestination';
 import { LocalWeatherCard } from '@/components/weather/LocalWeatherCard';
 import { nearestPlace } from '@/services/pois';
+import { useHazards } from '@/api/hazards';
+import { hazardPoints } from '@/components/ride/RideSafetyPanel';
 import { colors, gradients, radius, shadows, spacing, touch } from '@/theme';
 
 export default function ExplorarScreen() {
@@ -28,6 +30,7 @@ export default function ExplorarScreen() {
   const communityRoutes = communitySource === 'supabase' ? allCommunity : [];
   const { state, dispatch } = useAppState();
   const { coord, source } = useCurrentLocation();
+  const hazards = useHazards(coord);
   const planTo = usePlanDestination();
   const rideHistory = useCafeHistory();
   const { trip } = useActiveTrip();
@@ -39,9 +42,12 @@ export default function ExplorarScreen() {
 
   const { lines, points } = useMemo(() => {
     const lines: MapLine[] = mythicRoutes.map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.route, width: 4 }));
-    const points: MapPoint[] = communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 }));
+    const points: MapPoint[] = [
+      ...communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 })),
+      ...hazardPoints(hazards),
+    ];
     return { lines, points };
-  }, [mythicRoutes, communityRoutes]);
+  }, [mythicRoutes, communityRoutes, hazards]);
 
 
   return (
@@ -114,7 +120,7 @@ export default function ExplorarScreen() {
         contactName={state.contact?.consentGiven ? state.contact.name || 'o teu contacto' : null}
       />
 
-      <SectionHeader title="No mapa" hint="Rotas míticas e voltas da comunidade" />
+      <SectionHeader title="No mapa" hint={hazards.length ? `Rotas, voltas da comunidade e ${hazards.length} ${hazards.length === 1 ? 'perigo avisado' : 'perigos avisados'}` : 'Rotas míticas e voltas da comunidade'} />
       <ApexMap lines={lines} points={points} height={260} />
     </Screen>
   );

@@ -9,6 +9,8 @@ import { SignInForm } from '@/components/profile/AccountCard';
 import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen } from '@/components/ui';
 import type { RoadSurface, RouteTheme } from '@/domain/types';
 import { ROUTE_THEMES } from '@/data/themes';
+import { useHazards } from '@/api/hazards';
+import { hazardPoints, RideSafetyPanel } from '@/components/ride/RideSafetyPanel';
 import { startTracking, stopTracking, type TrackingMode } from '@/platform/locationTracking';
 import { shareGpx } from '@/platform/share';
 import { trackToGpx } from '@/services/gpx';
@@ -36,6 +38,8 @@ export default function GravarScreen() {
   const [visibility, setVisibility] = useState<Visibility>('privada');
   const [theme, setTheme] = useState<RouteTheme>('curvas');
   const [saving, setSaving] = useState(false);
+  const lastFix = recording?.points.length ? recording.points[recording.points.length - 1].coord : null;
+  const hazards = useHazards(recording?.status === 'a-gravar' ? lastFix : null);
   const [, tick] = useState(0);
 
   // Retoma o GPS se a app foi reaberta a meio de uma gravação.
@@ -119,7 +123,7 @@ export default function GravarScreen() {
   const map = (
     <ApexMap
       lines={line.length > 1 ? [{ id: 'gravacao', coords: line, color: colors.primary, width: 5 }] : []}
-      points={line.length ? [{ id: 'eu', coord: line[line.length - 1], color: colors.text, size: 16 }] : []}
+      points={[...hazardPoints(hazards), ...(line.length ? [{ id: 'eu', coord: line[line.length - 1], color: colors.text, size: 16 }] : [])]}
       fitTo={line.length > 1 ? line : undefined}
       height={260}
     />
@@ -131,6 +135,7 @@ export default function GravarScreen() {
         {mode === 'sem-permissao' ? <Banner tone="warning" title="Ativa a localização nas definições" /> : null}
         {metrics}
         {map}
+        <RideSafetyPanel active />
         <GloveButton label="Parar gravação" icon="stop-circle" size="hero" variant="warning" onPress={stop} />
       </Screen>
     );

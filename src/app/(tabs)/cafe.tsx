@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RouteThumb } from '@/components/map/RouteThumb';
+import { LoopRidePanel } from '@/components/cafe/LoopRidePanel';
 import { AppText, Banner, Card, ChipGroup, GloveButton, Screen, Tag } from '@/components/ui';
 import { markCafeRide, useCafeHistory } from '@/api/cafeHistory';
 import { countryFlags } from '@/data/mock/countries';
@@ -38,6 +39,7 @@ export default function CafeScreen() {
   const [roadType, setRoadType] = useState<RoadType>('curvas');
   const [seed, setSeed] = useState(() => Date.now());
   const [page, setPage] = useState(0);
+  const [mode, setMode] = useState<'cafe' | 'volta'>('cafe');
 
   const suggestions = useMemo(
     () => suggestCafeRides({ origin: coord, window, roadType, history: rideHistory, seed }),
@@ -80,6 +82,17 @@ export default function CafeScreen() {
 
   return (
     <Screen brand title="Ideia de Café" subtitle="Apetece-me dar um giro!">
+      <ChipGroup<'cafe' | 'volta'>
+        accessibilityLabel="Tipo de passeio"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'cafe', label: 'Café ida e volta' },
+          { value: 'volta', label: 'Volta de X horas' },
+        ]}
+      />
+      {mode === 'volta' ? <LoopRidePanel here={coord} /> : (
+      <>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <View style={styles.timer}>
@@ -180,6 +193,8 @@ export default function CafeScreen() {
           ))}
         </View>
       ) : null}
+      </>
+      )}
     </Screen>
   );
 }
