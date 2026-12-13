@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { ingestRecordingFixes, isRecording } from '@/api/recordingRunner';
 import { ingestPositions, loadTrip } from '@/api/tripRunner';
+import { checkHazardsAt } from '@/api/hazards';
 import { prepareNotifications } from './notifications';
 import { colors } from '@/theme';
 
@@ -25,6 +26,9 @@ async function dispatch(locations: Reading[]) {
     accuracyM: l.coords.accuracy ?? undefined,
   }));
   await Promise.all([ingestPositions(fixes), ingestRecordingFixes(fixes)]);
+  // Perigos na estrada (gravilha, óleo…) avisados pela comunidade.
+  const last = fixes[fixes.length - 1];
+  if (last) await checkHazardsAt(last.coord).catch((e) => console.warn('[perigos]', e));
 }
 
 TaskManager.defineTask<TaskData>(TRIP_LOCATION_TASK, async ({ data, error }) => {

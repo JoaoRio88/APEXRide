@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { endTrip, markNoticeSentManually, nextStage, storedContact } from '@/api/tripRunner';
 import { ApexMap, MapPoint } from '@/components/map/ApexMap';
+import { useHazards } from '@/api/hazards';
+import { hazardPoints, RideSafetyPanel } from '@/components/ride/RideSafetyPanel';
 import { AppText, Banner, Card, GloveButton, Metric, Screen } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
 import { openManualNotice } from '@/platform/messaging';
@@ -24,6 +26,7 @@ const trackingLabel: Record<TrackingMode, string> = {
 export default function ViagemScreen() {
   useKeepAwake();
   const { trip, ready } = useActiveTrip();
+  const hazards = useHazards(trip?.lastPosition ?? null);
   const [mode, setMode] = useState<TrackingMode | null>(null);
 
   useEffect(() => {
@@ -55,6 +58,7 @@ export default function ViagemScreen() {
       color: i < trip.current || done ? colors.success : i === trip.current ? colors.primary : colors.route,
       size: i === trip.current ? 20 : 14,
     })),
+    ...hazardPoints(hazards),
     ...(trip.lastPosition ? [{ id: 'me', coord: trip.lastPosition, color: colors.text, size: 18, label: 'Tu' }] : []),
   ];
 
@@ -129,6 +133,8 @@ export default function ViagemScreen() {
             <AppText color="success">Contacto avisado: {trip.stages[n.stageIndex].to.name}</AppText>
           </View>
         ))}
+
+      {done ? null : <RideSafetyPanel active={trip.status === 'ativa'} />}
 
       <ApexMap
         lines={trip.stages.map((s, i) => ({ id: `s${i}`, coords: s.geometry, color: i < trip.current || done ? colors.textMuted : colors.route, width: i === trip.current ? 6 : 4 }))}

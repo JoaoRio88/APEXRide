@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { Platform } from 'react-native';
+import { Linking, Platform, Vibration } from 'react-native';
 import { colors } from '@/theme';
 
 /**
@@ -50,11 +50,27 @@ export async function notifyStageArrival(placeName: string, contactName: string)
   }
 }
 
+/** Aviso de perigo na estrada (gravilha, óleo...) a poucos metros. Vibra também com a app aberta. */
+export async function notifyHazard(title: string, body: string): Promise<void> {
+  try {
+    Vibration.vibrate([0, 400, 200, 400]);
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, data: { url: '/viagem' } },
+      trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
+    });
+  } catch (e) {
+    console.warn('[notificações] perigo falhou', e);
+  }
+}
+
 /** Abre o ecrã indicado na notificação tocada (também com a app fechada). Chamar no arranque. */
 export function listenNotificationTaps(): () => void {
   const open = (r: Notifications.NotificationResponse | null) => {
     const url = r?.notification.request.content.data?.url;
-    if (typeof url === 'string') router.push(url as '/viagem');
+    if (typeof url !== 'string') return;
+    // O alerta de queda traz um link do mapa com a localização de quem caiu.
+    if (/^https?:\/\//.test(url)) Linking.openURL(url).catch(() => undefined);
+    else router.push(url as '/viagem');
   };
   Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
   const sub = Notifications.addNotificationResponseReceivedListener(open);

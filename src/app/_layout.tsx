@@ -10,6 +10,7 @@ import { AppStateProvider } from '@/state/AppState';
 import { IntroSplash } from '@/components/IntroSplash';
 import { PrivacyGate } from '@/components/PrivacyGate';
 import { AuthGate } from '@/components/AuthGate';
+import { CrashAlert } from '@/components/CrashAlert';
 import { AuthLinkHandler } from '@/components/AuthLinkHandler';
 import { colors } from '@/theme';
 
@@ -45,6 +46,7 @@ export default function RootLayout() {
         <AuthGate />
         <PrivacyGate />
         <IntroSplash />
+        <CrashAlert />
       </AppStateProvider>
     </SafeAreaProvider>
   );
