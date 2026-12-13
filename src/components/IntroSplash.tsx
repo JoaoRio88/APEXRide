@@ -7,14 +7,14 @@ import { colors } from '@/theme';
 /** Fundo igual ao do ecrã de arranque nativo (splash-icon), para não haver salto. */
 const BG = '#13171A';
 const W = 168;
-const H = Math.round((W * 540) / 402);
+const H = Math.round((W * 541) / 402);
 /** Linha onde o logótipo foi cortado em "pino" (cima) e "estrada" (baixo). */
-const CUT = Math.round(H * 0.56);
+const CUT = Math.round(H * 0.47);
 const native = Platform.OS !== 'web';
 
 /**
  * Animação de entrada: a estrada desenha-se de baixo para cima, o pino com a
- * seta cai no lugar, um brilho laranja pulsa e aparece o nome. ~2,3 s; um toque salta.
+ * capacete cai no lugar, um brilho laranja pulsa e aparece o nome. ~2,3 s; um toque salta.
  * Com "reduzir movimento" ativo mostra só o logótipo e desvanece.
  */
 export function IntroSplash() {
@@ -94,7 +94,7 @@ export function IntroSplash() {
             />
           </View>
 
-          {/* pino com a seta: cai e ressalta */}
+          {/* pino com o capacete: cai e ressalta */}
           <Animated.View
             style={[
               StyleSheet.absoluteFill,
