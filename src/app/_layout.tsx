@@ -36,6 +36,8 @@ export default function RootLayout() {
           <Stack.Screen name="rotas" options={{ title: 'Rotas míticas' }} />
           <Stack.Screen name="perfil-editar" options={{ title: 'O meu perfil' }} />
           <Stack.Screen name="privacidade" options={{ title: 'Privacidade' }} />
+          <Stack.Screen name="selos" options={{ title: 'Caderneta de selos' }} />
+          <Stack.Screen name="admin" options={{ title: 'Painel de administração' }} />
           <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
         </Stack>
         <AuthLinkHandler />

@@ -1,16 +1,41 @@
-/** Patamares de nível por quilómetros gravados na app. */
-const TIERS: { km: number; title: string }[] = [
-  { km: 0, title: 'Novato' },
-  { km: 500, title: 'Motard' },
-  { km: 2000, title: 'Estradista' },
-  { km: 5000, title: 'Road Captain' },
-  { km: 15000, title: 'Lenda da Estrada' },
+/**
+ * Nível do motard: pontos = km gravados + 150 por cada selo conquistado.
+ * Mais um nível a cada 500 pontos; o título muda nos patamares.
+ */
+export const POINTS_PER_BADGE = 150;
+
+export const LEVEL_TIERS: { points: number; title: string }[] = [
+  { points: 0, title: 'Novato' },
+  { points: 250, title: 'Aprendiz' },
+  { points: 750, title: 'Motard' },
+  { points: 2000, title: 'Estradista' },
+  { points: 4000, title: 'Explorador' },
+  { points: 7000, title: 'Road Captain' },
+  { points: 12000, title: 'Mestre das Curvas' },
+  { points: 20000, title: 'Lenda da Estrada' },
 ];
 
-/** Nível 1 aos 0 km, mais um nível a cada 500 km; título pelo patamar. */
-export function riderLevel(km: number): { level: number; title: string; nextTitleAtKm: number | null } {
-  const safe = Math.max(0, km);
-  const tier = [...TIERS].reverse().find((t) => safe >= t.km)!;
-  const next = TIERS.find((t) => t.km > safe);
-  return { level: 1 + Math.floor(safe / 500), title: tier.title, nextTitleAtKm: next?.km ?? null };
+export type RiderLevel = {
+  level: number;
+  title: string;
+  points: number;
+  nextTitle: string | null;
+  nextTitleAtPoints: number | null;
+  /** 0 a 1 entre o patamar atual e o seguinte. */
+  progress: number;
+};
+
+export function riderLevel(km: number, badgesEarned = 0): RiderLevel {
+  const points = Math.round(Math.max(0, km) + Math.max(0, badgesEarned) * POINTS_PER_BADGE);
+  const tier = [...LEVEL_TIERS].reverse().find((t) => points >= t.points)!;
+  const next = LEVEL_TIERS.find((t) => t.points > points) ?? null;
+  const progress = next ? (points - tier.points) / (next.points - tier.points) : 1;
+  return {
+    level: 1 + Math.floor(points / 500),
+    title: tier.title,
+    points,
+    nextTitle: next?.title ?? null,
+    nextTitleAtPoints: next?.points ?? null,
+    progress,
+  };
 }
