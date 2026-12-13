@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RouteThumb } from '@/components/map/RouteThumb';
 import { AppText, Banner, Card, ChipGroup, GloveButton, Screen, Tag } from '@/components/ui';
-import { rideHistory } from '@/data/mock/community';
+import { markCafeRide, useCafeHistory } from '@/api/cafeHistory';
 import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import type { CafeSuggestion, LngLat, Place, RoadType, TimeWindow } from '@/domain/types';
@@ -33,6 +33,7 @@ function demoHighlight(id: string) {
 export default function CafeScreen() {
   const { coord, source } = useCurrentLocation();
   const { dispatch } = useAppState();
+  const rideHistory = useCafeHistory();
   const [window, setWindow] = useState<TimeWindow>('1h30');
   const [roadType, setRoadType] = useState<RoadType>('curvas');
   const [seed, setSeed] = useState(() => Date.now());
@@ -40,7 +41,7 @@ export default function CafeScreen() {
 
   const suggestions = useMemo(
     () => suggestCafeRides({ origin: coord, window, roadType, history: rideHistory, seed }),
-    [coord, window, roadType, seed],
+    [coord, window, roadType, seed, rideHistory],
   );
   const pages = Math.max(1, Math.ceil(suggestions.length / PAGE));
   const visible = suggestions.slice((page % pages) * PAGE, (page % pages) * PAGE + PAGE);
@@ -65,6 +66,7 @@ export default function CafeScreen() {
   const origin: LngLat = coord;
 
   const openInPlanner = (current: CafeSuggestion) => {
+    markCafeRide(current.destination.id);
     const start: Place = nearestPlace(origin, 30) ?? { id: 'aqui', name: 'Posição atual', region: '', country: 'PT', coord: origin };
     const dest: Place =
       'region' in current.destination
@@ -171,7 +173,7 @@ export default function CafeScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
           <Ionicons name="repeat" size={18} color={colors.textSecondary} />
           <AppText variant="caption" color="textSecondary">
-            Fora do sorteio (visitado nos últimos {ANTI_REPEAT_DAYS} dias):
+            Fora do sorteio (já escolhido nos últimos {ANTI_REPEAT_DAYS} dias):
           </AppText>
           {excluded.map((n) => (
             <Tag key={n} label={n!} />

@@ -21,6 +21,7 @@ import { shareGpx } from '@/platform/share';
 import { startTrip } from '@/api/tripRunner';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useAppState } from '@/state/AppState';
+import { usePlanDestination } from '@/state/usePlanDestination';
 import { colors, gradients, radius, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
@@ -31,6 +32,7 @@ export default function PlaneadorScreen() {
   const [tapNote, setTapNote] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const { trip: activeTrip } = useActiveTrip();
+  const planTo = usePlanDestination();
   const [offlineSaved, setOfflineSaved] = useState(false);
 
   // Etiqueta "Offline OK" no mapa quando o percurso já está guardado no telemóvel.
@@ -65,7 +67,7 @@ export default function PlaneadorScreen() {
   const onMapPress = (coord: [number, number]) => {
     const p = nearestPlace(coord);
     if (p) {
-      dispatch({ type: 'addWaypoint', place: p });
+      planTo(p);
       setTapNote(`${p.name} adicionada`);
     } else {
       setTapNote('Nenhuma vila por perto — toca mais perto de uma localidade');
@@ -109,8 +111,8 @@ export default function PlaneadorScreen() {
         <GloveButton label="Voltar à viagem em curso" icon="navigate-circle" variant="success" onPress={() => router.push('/viagem')} />
       ) : null}
       <PlaceSearch
-        placeholder={waypoints.length ? 'Adicionar paragem ou destino…' : 'De onde partes?'}
-        onPick={(place) => dispatch({ type: 'addWaypoint', place })}
+        placeholder={waypoints.length ? 'Adicionar paragem ou destino…' : 'Para onde vamos?'}
+        onPick={planTo}
       />
 
       <ApexMap
@@ -121,7 +123,7 @@ export default function PlaneadorScreen() {
         height={440}
         bleed
         badge={offlineSaved ? 'Offline OK' : route ? 'Online' : undefined}
-        hint={tapNote ?? (route ? undefined : 'Toca numa cidade ou vila para a adicionar')}
+        hint={tapNote ?? (route ? undefined : waypoints.length ? 'Toca numa vila para juntar uma paragem' : 'Toca numa cidade ou vila para ir até lá')}
       />
 
       <View style={styles.sheet}>
@@ -147,7 +149,7 @@ export default function PlaneadorScreen() {
           <View style={{ gap: spacing.xs }}>
             <AppText variant="h2">Planeia a tua rota</AppText>
             <AppText variant="label" color="textSecondary">
-              Pesquisa ou toca no mapa para juntar origem, paragens e destino.
+              Diz para onde vamos: a partida é a tua localização atual. Depois podes juntar paragens.
             </AppText>
           </View>
         )}

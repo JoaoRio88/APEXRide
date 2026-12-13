@@ -10,7 +10,7 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { AppText, Card, ChipGroup, HScroll, Screen, SectionHeader } from '@/components/ui';
 import { MythicCard } from '@/components/explore/MythicCard';
 import { useCommunityRoutes } from '@/api/communityRoutes';
-import { rideHistory } from '@/data/mock/community';
+import { useCafeHistory } from '@/api/cafeHistory';
 import { countryFlags } from '@/data/mock/countries';
 import { poiCategoryLabel, pois } from '@/data/mock/pois';
 import type { PoiCategory } from '@/domain/types';
@@ -19,6 +19,9 @@ import { mythicPlanned } from '@/services/mythic';
 import { useAppState } from '@/state/AppState';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useCurrentLocation } from '@/state/useCurrentLocation';
+import { usePlanDestination } from '@/state/usePlanDestination';
+import { LocalWeatherCard } from '@/components/weather/LocalWeatherCard';
+import { nearestPlace } from '@/services/pois';
 import { colors, gradients, radius, shadows, spacing, touch } from '@/theme';
 
 
@@ -36,14 +39,17 @@ const poiColor: Record<PoiCategory, string> = {
 export default function ExplorarScreen() {
   const [filter, setFilter] = useState<Filter>('rotas');
   const mythicRoutes = useMythicRoutes();
-  const { routes: communityRoutes } = useCommunityRoutes();
+  const { routes: allCommunity, source: communitySource } = useCommunityRoutes();
+  const communityRoutes = communitySource === 'supabase' ? allCommunity : [];
   const { state, dispatch } = useAppState();
-  const { coord } = useCurrentLocation();
+  const { coord, source } = useCurrentLocation();
+  const planTo = usePlanDestination();
+  const rideHistory = useCafeHistory();
   const { trip } = useActiveTrip();
 
   const cafeCount = useMemo(
     () => suggestCafeRides({ origin: coord, window: '1h30', roadType: 'curvas', history: rideHistory, seed: 1 }).length,
-    [coord],
+    [coord, rideHistory],
   );
 
   const { lines, points } = useMemo(() => {
@@ -55,10 +61,6 @@ export default function ExplorarScreen() {
     return { lines, points };
   }, [filter, mythicRoutes, communityRoutes]);
 
-  const shortcut = (key: 'avoidTolls' | 'preferCurvy') => {
-    dispatch({ type: 'setPref', key, value: true });
-    router.navigate('/planeador');
-  };
 
   return (
     <Screen brand={{ right: <HeaderActions /> }}>
@@ -67,7 +69,7 @@ export default function ExplorarScreen() {
           <PlaceSearch
             placeholder="Para onde vamos hoje?"
             onPick={(place) => {
-              dispatch({ type: 'addWaypoint', place });
+              planTo(place);
               router.navigate('/planeador');
             }}
           />
@@ -108,12 +110,8 @@ export default function ExplorarScreen() {
         </View>
       </Pressable>
 
-      <HScroll>
-        <Shortcut label="Evitar Portagens" icon="cash-outline" onPress={() => shortcut('avoidTolls')} />
-        <Shortcut label="Estradas Cénicas" icon="image-outline" onPress={() => shortcut('preferCurvy')} />
-        <Shortcut label="Regras por País" icon="shield-checkmark-outline" onPress={() => router.push('/regras')} />
-        <Shortcut label="Oficinas BMW" icon="construct-outline" onPress={() => setFilter('oficina')} />
-      </HScroll>
+      <SectionHeader title="Tempo para rodar" hint={source === 'gps' ? 'Onde estás agora' : 'Porto (sem GPS)'} />
+      <LocalWeatherCard coord={coord} placeName={source === 'gps' ? nearestPlace(coord, 30)?.name ?? 'tua zona' : 'Porto'} />
 
       <SectionHeader
         title="Rotas Míticas"
@@ -150,20 +148,6 @@ export default function ExplorarScreen() {
         ]}
       />
     </Screen>
-  );
-}
-
-function Shortcut({ label, icon, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.shortcut, { opacity: pressed ? 0.8 : 1 }]}
-    >
-      <Ionicons name={icon} size={20} color={colors.primary} />
-      <AppText variant="label">{label}</AppText>
-    </Pressable>
   );
 }
 
@@ -259,17 +243,6 @@ const styles = StyleSheet.create({
   heroTag: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   heroBike: { position: 'absolute', right: 40, bottom: -28 },
   heroArrow: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, backgroundColor: colors.onPrimary, alignItems: 'center', justifyContent: 'center' },
-  shortcut: {
-    minHeight: touch.glove,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(255,94,26,0.45)',
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
   safetyTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   safetyIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.routeSoft, alignItems: 'center', justifyContent: 'center' },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

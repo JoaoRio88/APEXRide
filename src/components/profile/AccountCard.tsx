@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { acceptPrivacy, deleteMyAccount, usePrivacyConsent } from '@/api/privacy';
 import { ConsentCheck } from '@/components/ConsentCheck';
-import { isBackendConfigured, sendLoginLink, signOut, useSession } from '@/api/auth';
+import { isBackendConfigured, sendLoginLink, signInWithCode, signOut, useSession } from '@/api/auth';
 import { AppText, Banner, Card, GloveButton } from '@/components/ui';
 import { colors, radius, spacing, touch, typography } from '@/theme';
 
@@ -16,6 +16,7 @@ export function AccountCard() {
   const consent = usePrivacyConsent();
   const [checked, setChecked] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [code, setCode] = useState('');
 
   if (!isBackendConfigured) {
     return (
@@ -84,7 +85,7 @@ export function AccountCard() {
       <AppText variant="h3">Entrar</AppText>
       {step === 'email' ? (
         <>
-          <AppText color="textSecondary">Enviamos-te um link por email. Sem palavras-passe.</AppText>
+          <AppText color="textSecondary">Enviamos-te um código e um link por email. Sem palavras-passe.</AppText>
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -98,7 +99,7 @@ export function AccountCard() {
           />
           {consent.accepted ? null : <ConsentCheck value={checked} onChange={setChecked} />}
           <GloveButton
-            label="Enviar link"
+            label="Enviar código"
             icon="mail"
             loading={busy}
             disabled={!/^\S+@\S+\.\S+$/.test(email.trim()) || !(consent.accepted || checked)}
@@ -112,9 +113,29 @@ export function AccountCard() {
       ) : (
         <>
           <AppText color="textSecondary">
-            Enviámos um link para {email.trim()}. Abre o email neste telemóvel e toca em “Log In”: a app abre já com a sessão iniciada.
+            Enviámos um email para {email.trim()}. Escreve aqui o código que vem no email, ou abre o email neste telemóvel e
+            toca no link.
           </AppText>
-          <GloveButton label="Reenviar link" icon="refresh" variant="secondary" loading={busy} onPress={() => run(() => sendLoginLink(email))} />
+          <TextInput
+            value={code}
+            onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 8))}
+            placeholder="123456"
+            placeholderTextColor={colors.textMuted}
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            accessibilityLabel="Código do email"
+            style={[styles.input, styles.code]}
+          />
+          <GloveButton
+            label="Entrar com o código"
+            icon="log-in"
+            variant="success"
+            loading={busy}
+            disabled={code.length < 6}
+            onPress={() => run(() => signInWithCode(email, code))}
+          />
+          <GloveButton label="Reenviar email" icon="refresh" variant="secondary" loading={busy} onPress={() => run(() => sendLoginLink(email))} />
           <GloveButton label="Usar outro email" variant="ghost" onPress={() => setStep('email')} />
         </>
       )}
@@ -138,4 +159,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     ...typography.body,
   },
+  code: { fontSize: 26, letterSpacing: 8, textAlign: 'center', fontWeight: '800' },
 });

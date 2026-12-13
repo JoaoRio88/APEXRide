@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { weatherIcon } from '@/components/weather/weatherIcon';
 import { ComponentProps, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouteWeather } from '@/api/weather';
@@ -17,17 +18,6 @@ function departureTime(d: Departure, now: number): number {
   t.setDate(t.getDate() + 1);
   t.setHours(9, 0, 0, 0);
   return t.getTime();
-}
-
-function icon(h: HourForecast): ComponentProps<typeof Ionicons>['name'] {
-  const s = h.symbol ?? '';
-  if (s.includes('thunder')) return 'thunderstorm';
-  if (s.includes('snow') || s.includes('sleet')) return 'snow';
-  if (s.includes('rain') || s.includes('showers')) return 'rainy';
-  if (s.includes('fog')) return 'cloudy';
-  if (s.includes('cloudy')) return s.includes('partly') ? 'partly-sunny' : 'cloud';
-  if (s.includes('night')) return 'moon';
-  return 'sunny';
 }
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
@@ -84,7 +74,7 @@ export function RouteWeather({ route }: { route: PlannedRoute }) {
                 <AppText variant="label" color="textSecondary" style={{ width: 48 }}>
                   {hhmm(p.eta)}
                 </AppText>
-                {p.hour ? <Ionicons name={icon(p.hour)} size={26} color={colors.text} /> : <Ionicons name="help-circle-outline" size={26} color={colors.textMuted} />}
+                {p.hour ? <Ionicons name={weatherIcon(p.hour)} size={26} color={colors.text} /> : <Ionicons name="help-circle-outline" size={26} color={colors.textMuted} />}
                 <AppText variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
                   {p.name}
                 </AppText>

@@ -1,32 +1,33 @@
-import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { completeSignInFromUrl } from '@/api/auth';
+import { useSession } from '@/api/auth';
 import { AppText, Banner, GloveButton, Screen } from '@/components/ui';
 import { colors, spacing } from '@/theme';
 
-/** Destino do magic link: apexride://auth/callback#access_token=… */
+/**
+ * Destino do link do email (apexride://auth/callback#…). O login em si é feito
+ * pelo AuthLinkHandler na raiz da app; aqui só esperamos pela sessão.
+ */
 export default function AuthCallbackScreen() {
-  const url = Linking.useURL();
-  const [error, setError] = useState<string | null>(null);
+  const { session } = useSession();
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    if (!url) return;
-    completeSignInFromUrl(url)
-      .then((ok) => {
-        if (ok) router.replace('/perfil');
-        else setError('O link não trazia dados de sessão. Pede um novo link.');
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [url]);
+    if (session) router.replace('/perfil');
+  }, [session]);
+
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 10000);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <Screen title="A entrar…">
-      {error ? (
+      {slow ? (
         <>
-          <Banner tone="warning" title="Não foi possível entrar">
-            <AppText color="textSecondary">{error}</AppText>
+          <Banner tone="warning" title="O link não iniciou a sessão">
+            <AppText color="textSecondary">Volta ao Perfil e escreve o código de 6 dígitos que vem no email.</AppText>
           </Banner>
           <GloveButton label="Voltar ao Perfil" onPress={() => router.replace('/perfil')} />
         </>

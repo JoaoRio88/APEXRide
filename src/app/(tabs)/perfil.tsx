@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps, useEffect, useMemo, useState } from 'react';
-import { useMythicRoutes } from '@/api/mythicRoutes';
+import { useCommunityRoutes } from '@/api/communityRoutes';
+import { riderLevel } from '@/services/riderLevel';
 import { ApexMap } from '@/components/map/ApexMap';
-import { mythicPlanned } from '@/services/mythic';
 import { useSession } from '@/api/auth';
 import { useMyProfile } from '@/api/profile';
 import { Image } from 'expo-image';
@@ -21,17 +21,13 @@ import { useAppState } from '@/state/AppState';
 import { placeById } from '@/data/mock/places';
 import { colors, gradients, radius, shadows, spacing, touch, typography } from '@/theme';
 
-/** Dados mock do perfil (substituídos pelo Supabase). */
-const stats = { km: 18420, countries: 4, routes: 37, octanas: 1260, level: 'Road Captain', levelNumber: 12 };
 const demoBike = { brand: 'BMW', model: 'R 1300 GS', year: 2024 as number | null, km: 21350 as number | null, serviceEveryKm: 10000, nextServiceInKm: 1200 };
-/** Rotas míticas já feitas (desenhadas no "Meu mapa de rotas"). */
-const riddenMythic = ['n2', 'n222', 'rota-norte'];
 type Badge = { id: string; name: string; detail: string; icon: ComponentProps<typeof MaterialCommunityIcons>['name']; earned: boolean; progress?: number };
 const badges: Badge[] = [
-  { id: 'conquistador-n2', name: 'Conquistador N2', detail: '739 km', icon: 'road-variant', earned: true },
-  { id: 'senhor-do-douro', name: 'Senhor do Douro', detail: 'N222', icon: 'fruit-grapes', earned: true },
-  { id: 'cruzador-fronteiras', name: 'Cruzador de Fronteiras', detail: '3 países', icon: 'passport', earned: true },
-  { id: 'rei-dos-picos', name: 'Rei dos Picos', detail: 'Espanha', icon: 'image-filter-hdr', earned: false, progress: 0.35 },
+  { id: 'conquistador-n2', name: 'Conquistador N2', detail: '739 km', icon: 'road-variant', earned: false, progress: 0 },
+  { id: 'senhor-do-douro', name: 'Senhor do Douro', detail: 'N222', icon: 'fruit-grapes', earned: false, progress: 0 },
+  { id: 'cruzador-fronteiras', name: 'Cruzador de Fronteiras', detail: '3 países', icon: 'passport', earned: false, progress: 0 },
+  { id: 'rei-dos-picos', name: 'Rei dos Picos', detail: 'Espanha', icon: 'image-filter-hdr', earned: false, progress: 0 },
 ];
 
 export default function PerfilScreen() {
@@ -67,13 +63,16 @@ export default function PerfilScreen() {
     ? { ...demoBike, brand: profile.bike.brand, model: profile.bike.model, year: profile.bike.year, km: profile.bike.km }
     : demoBike;
   const bikePhotoSrc = profile.bike ? (profile.bike.photoUrl ? { uri: profile.bike.photoUrl, page: '', credit: '' } : null) : bikePhoto;
-  const mythic = useMythicRoutes();
+  // Estatísticas reais: só as voltas que o motard gravou (começam a zero).
+  const { routes: community, source } = useCommunityRoutes();
+  const mine = useMemo(() => (source === 'supabase' ? community.filter((r) => r.mine) : []), [community, source]);
+  const stats = useMemo(() => {
+    const km = Math.round(mine.reduce((a, r) => a + r.distanceKm, 0));
+    return { km, routes: mine.length, countries: new Set(mine.map((r) => r.country)).size, ...riderLevel(km) };
+  }, [mine]);
   const riddenLines = useMemo(
-    () =>
-      mythic
-        .filter((r) => riddenMythic.includes(r.id))
-        .map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.primary, width: 4 })),
-    [mythic],
+    () => mine.filter((r) => r.geometry.length > 1).map((r) => ({ id: r.id, coords: r.geometry, color: colors.primary, width: 4 })),
+    [mine],
   );
   const nextBadge = badges.find((b) => !b.earned);
 
@@ -111,11 +110,11 @@ export default function PerfilScreen() {
             <View style={styles.rank}>
               <Ionicons name="star" size={14} color={colors.primary} />
               <AppText variant="label" style={{ color: colors.primary, fontWeight: '800' }}>
-                {stats.level}
+                {stats.title}
               </AppText>
             </View>
             <AppText variant="caption" color="textSecondary">
-              Nível {stats.levelNumber} · {stats.km.toLocaleString('pt-PT')} km percorridos
+              Nível {stats.level} · {stats.km.toLocaleString('pt-PT')} km percorridos
             </AppText>
           </View>
         </View>
@@ -128,11 +127,16 @@ export default function PerfilScreen() {
         <AppText variant="h3" style={{ marginTop: spacing.sm }}>
           O meu mapa de rotas
         </AppText>
-        <ApexMap lines={riddenLines} height={210} fitTo={riddenLines.flatMap((l) => l.coords)} />
+        <ApexMap
+          lines={riddenLines}
+          height={210}
+          fitTo={riddenLines.length ? riddenLines.flatMap((l) => l.coords) : undefined}
+          hint={riddenLines.length ? undefined : 'As tuas voltas gravadas aparecem aqui'}
+        />
         <View style={styles.statsRow}>
-          <StatPill icon="flag" value={String(stats.routes)} label="Rotas concluídas" />
+          <StatPill icon="flag" value={String(stats.routes)} label="Voltas feitas" />
           <StatPill icon="earth" value={String(stats.countries)} label="Países" />
-          <StatPill icon="flame" value={stats.octanas.toLocaleString('pt-PT')} label="Octanas" />
+          <StatPill icon="speedometer" value={stats.km.toLocaleString('pt-PT')} label="Km percorridos" />
         </View>
       </Card>
 
@@ -179,6 +183,9 @@ export default function PerfilScreen() {
               As oficinas oficiais ao longo da rota chegam numa próxima versão.
             </AppText>
           ) : null}
+          {/* Manutenção: só no exemplo, até haver registo de revisões. */}
+          {hasBike ? null : (
+            <>
           <View style={styles.divider} />
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <AppText color="textSecondary" style={{ flex: 1 }}>
@@ -195,6 +202,8 @@ export default function PerfilScreen() {
               Lubrificação de corrente: <AppText variant="label" color="success" style={{ fontWeight: '800' }}>OK</AppText>
             </AppText>
           </View>
+            </>
+          )}
         </View>
       </Card>
 

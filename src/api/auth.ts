@@ -56,7 +56,28 @@ export async function completeSignInFromUrl(url: string): Promise<boolean> {
     if (error) throw error;
     return true;
   }
+  if (p.token_hash && p.type) {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: p.token_hash, type: p.type as 'email' | 'magiclink' | 'signup' });
+    if (error) throw error;
+    return true;
+  }
   return false;
+}
+
+/** O URL traz dados de login (do link do email)? */
+export function isAuthUrl(url: string): boolean {
+  const p = authParamsFromUrl(url);
+  return !!(p.access_token || p.code || p.token_hash || p.error_description);
+}
+
+/**
+ * Entrar com o código de 6 dígitos do email (alternativa ao link: funciona
+ * mesmo que o email seja aberto noutro aparelho ou que o link não abra a app).
+ */
+export async function signInWithCode(email: string, code: string): Promise<void> {
+  if (!supabase) throw new Error('Backend não configurado');
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+  if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'Código errado ou expirado. Pede um novo.' : error.message);
 }
 
 export async function signOut(): Promise<void> {
