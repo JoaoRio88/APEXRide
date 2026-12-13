@@ -1,4 +1,4 @@
-import type { LngLat, Place } from '../domain/types';
+import type { LngLat, Place, RouteTheme } from '../domain/types';
 
 /**
  * Voltas clássicas do Norte com partida na Galp do Freixo (Porto), ponto de
@@ -19,6 +19,7 @@ export type FreixoRoute = {
   id: string;
   title: string;
   roads: string;
+  theme: RouteTheme;
   pitch: string;
   /** Paragens depois da partida (a última é o destino). */
   stops: Place[];
@@ -29,6 +30,7 @@ export type FreixoRoute = {
 export const freixoRoutes: FreixoRoute[] = [
   {
     id: 'freixo-n222',
+    theme: 'marginais',
     title: 'N222 até ao Pinhão',
     roads: 'N222 · margem sul do Douro',
     pitch: 'A estrada mais famosa do Douro vinhateiro: curvas sem fim sobre o rio até ao Pinhão.',
@@ -43,6 +45,7 @@ export const freixoRoutes: FreixoRoute[] = [
   },
   {
     id: 'freixo-freita',
+    theme: 'miradouros',
     title: 'Serra da Freita e Frecha da Mizarela',
     roads: 'N326 · N224 · serra',
     pitch: 'Subida pela serra a partir de Arouca, planalto aberto e a maior cascata de Portugal continental.',
@@ -55,6 +58,7 @@ export const freixoRoutes: FreixoRoute[] = [
   },
   {
     id: 'freixo-geres',
+    theme: 'montanha',
     title: 'Gerês pela Caniçada',
     roads: 'N103 · N304 · N308',
     pitch: 'Barragens, curvas à beira da água e a mata do Gerês até à Portela do Homem.',
@@ -68,6 +72,7 @@ export const freixoRoutes: FreixoRoute[] = [
   },
   {
     id: 'freixo-marao',
+    theme: 'curvas',
     title: 'Serra do Marão pela N15',
     roads: 'N15 · serra do Marão',
     pitch: 'A velha estrada do Marão, sem camiões desde o túnel: curvas de montanha até Vila Real.',
@@ -79,6 +84,7 @@ export const freixoRoutes: FreixoRoute[] = [
   },
   {
     id: 'freixo-costa',
+    theme: 'marginais',
     title: 'Costa verde até Viana',
     roads: 'N13 · costa atlântica',
     pitch: 'Volta tranquila junto ao mar, com subida final a Santa Luzia e a vista sobre o Lima.',

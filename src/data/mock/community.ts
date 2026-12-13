@@ -28,6 +28,7 @@ export const communityRoutes: CommunityRoute[] = seeds.map(({ bearingDeg, ...s }
   geometry: loopFrom(s.coord, s.distanceKm, bearingDeg),
   visibility: 'publica',
   mine: false,
+  theme: 'rotas',
 }));
 
 /** Histórico mock do utilizador (para o filtro anti-repetição de 60 dias). */

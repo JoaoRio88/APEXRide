@@ -1,19 +1,17 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useMythicRoutes } from '@/api/mythicRoutes';
 import { useRegulations } from '@/api/regulations';
 import { ApexMap, MapLine, MapPoint } from '@/components/map/ApexMap';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { HeaderActions } from '@/components/HeaderActions';
-import { AppText, Card, ChipGroup, HScroll, Screen, SectionHeader } from '@/components/ui';
+import { AppText, Card, HScroll, Screen, SectionHeader } from '@/components/ui';
 import { MythicCard } from '@/components/explore/MythicCard';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { useCafeHistory } from '@/api/cafeHistory';
 import { countryFlags } from '@/data/mock/countries';
-import { poiCategoryLabel, pois } from '@/data/mock/pois';
-import type { PoiCategory } from '@/domain/types';
 import { suggestCafeRides } from '@/services/cafeIdea';
 import { mythicPlanned } from '@/services/mythic';
 import { useAppState } from '@/state/AppState';
@@ -24,20 +22,7 @@ import { LocalWeatherCard } from '@/components/weather/LocalWeatherCard';
 import { nearestPlace } from '@/services/pois';
 import { colors, gradients, radius, shadows, spacing, touch } from '@/theme';
 
-
-type Filter = 'rotas' | PoiCategory;
-
-const poiColor: Record<PoiCategory, string> = {
-  miradouro: colors.success,
-  cafe_motard: colors.primary,
-  combustivel: colors.warning,
-  turistico: '#C084FC',
-  oficina: colors.textSecondary,
-};
-
-
 export default function ExplorarScreen() {
-  const [filter, setFilter] = useState<Filter>('rotas');
   const mythicRoutes = useMythicRoutes();
   const { routes: allCommunity, source: communitySource } = useCommunityRoutes();
   const communityRoutes = communitySource === 'supabase' ? allCommunity : [];
@@ -54,12 +39,9 @@ export default function ExplorarScreen() {
 
   const { lines, points } = useMemo(() => {
     const lines: MapLine[] = mythicRoutes.map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.route, width: 4 }));
-    const points: MapPoint[] =
-      filter === 'rotas'
-        ? communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 }))
-        : pois.filter((p) => p.category === filter).map((p) => ({ id: p.id, coord: p.coord, color: poiColor[p.category], label: p.name, size: 16 }));
+    const points: MapPoint[] = communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 }));
     return { lines, points };
-  }, [filter, mythicRoutes, communityRoutes]);
+  }, [mythicRoutes, communityRoutes]);
 
 
   return (
@@ -132,21 +114,8 @@ export default function ExplorarScreen() {
         contactName={state.contact?.consentGiven ? state.contact.name || 'o teu contacto' : null}
       />
 
-      <SectionHeader title="No mapa" hint="Rotas da comunidade e pontos de interesse" />
+      <SectionHeader title="No mapa" hint="Rotas míticas e voltas da comunidade" />
       <ApexMap lines={lines} points={points} height={260} />
-      <ChipGroup<Filter>
-        accessibilityLabel="Filtrar o mapa"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: 'rotas', label: 'Rotas' },
-          { value: 'miradouro', label: poiCategoryLabel.miradouro },
-          { value: 'cafe_motard', label: 'Cafés' },
-          { value: 'combustivel', label: 'Combustível' },
-          { value: 'turistico', label: poiCategoryLabel.turistico },
-          { value: 'oficina', label: 'Oficinas' },
-        ]}
-      />
     </Screen>
   );
 }

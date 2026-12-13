@@ -14,7 +14,7 @@ import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppText, Banner, Card, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
+import { AppText, Banner, Card, Collapsible, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
 import { bikePhoto } from '@/data/mock/media';
 import { Ionicons } from '@expo/vector-icons';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
@@ -243,14 +243,20 @@ export default function PerfilScreen() {
       ) : null}
       <GloveButton label="Ver a caderneta de selos" icon="ribbon-outline" variant="secondary" onPress={() => router.push('/selos')} />
 
-      <SectionHeader title="Conta" action={{ label: 'Privacidade', onPress: () => router.push('/privacidade') }} />
-      <AccountCard />
-
       <SectionHeader title="Mapas offline" hint="Guardados no telemóvel para rodar sem rede" />
       <OfflineMapsCard />
 
-      <SectionHeader title="Contacto de confiança" hint="Recebe um aviso quando terminas cada etapa" />
-      <Card accent={contact.consentGiven ? colors.success : colors.border}>
+      <SectionHeader title="Segurança" hint="Quem recebe um aviso quando terminas cada etapa" />
+      <Collapsible
+        title="Contacto de confiança"
+        icon="person-circle-outline"
+        accent={contact.consentGiven ? colors.success : colors.border}
+        summary={
+          contact.name || contact.phone
+            ? `${contact.name || contact.phone}${contact.consentGiven ? ' · avisos autorizados' : ' · avisos desligados'}`
+            : 'Ainda sem contacto'
+        }
+      >
         <Field label="Nome" value={contact.name} onChange={(v) => set({ name: v })} placeholder="Ex.: Rita" />
         <Field label="Telemóvel" value={contact.phone} onChange={(v) => set({ phone: v })} keyboard="phone-pad" placeholder="+351 9xx xxx xxx" />
         <Field label="Mensagem" value={contact.template} onChange={(v) => set({ template: v })} multiline placeholder={DEFAULT_ARRIVAL_TEMPLATE} />
@@ -270,25 +276,33 @@ export default function PerfilScreen() {
             accessibilityLabel="Autorizar avisos automáticos"
           />
         </View>
-      </Card>
+        {userId ? (
+          <GloveButton label="Guardar contacto" icon="save" variant="success" loading={saving} onPress={save} />
+        ) : null}
+        {saved ? (
+          <AppText variant="caption" color={saved === 'Contacto guardado.' ? 'success' : 'warning'}>
+            {saved}
+          </AppText>
+        ) : null}
+        {contact.consentGiven && !contact.phone ? <Banner tone="warning" title="Falta o número do contacto" /> : null}
+      </Collapsible>
       {userId ? (
-        <GloveButton label="Guardar contacto" icon="save" variant="success" loading={saving} onPress={save} />
+        <Collapsible
+          title="Avisos pela app"
+          icon="notifications-outline"
+          accent={contact.linkedName ? colors.success : colors.route}
+          summary={contact.linkedName ? `Ligado à app de ${contact.linkedName}` : 'Notificação grátis se o contacto tiver a APEXRide'}
+        >
+          <AppLinkCard
+            linkedName={contact.linkedName}
+            contactSaved={savedOnce}
+            onLinked={(name) => dispatch({ type: 'setContact', contact: { ...contact, linkedName: name } })}
+          />
+        </Collapsible>
       ) : null}
-      {saved ? (
-        <AppText variant="caption" color={saved === 'Contacto guardado.' ? 'success' : 'warning'}>
-          {saved}
-        </AppText>
-      ) : null}
-      {userId ? (
-        <AppLinkCard
-          linkedName={contact.linkedName}
-          contactSaved={savedOnce}
-          onLinked={(name) => dispatch({ type: 'setContact', contact: { ...contact, linkedName: name } })}
-        />
-      ) : null}
-      {contact.consentGiven && !contact.phone ? (
-        <Banner tone="warning" title="Falta o número do contacto" />
-      ) : null}
+
+      <SectionHeader title="Conta" action={{ label: 'Privacidade', onPress: () => router.push('/privacidade') }} />
+      <AccountCard />
     </Screen>
   );
 }

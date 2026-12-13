@@ -1,19 +1,68 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { ComponentProps, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
-import { AppText, Banner, GloveButton, Screen, SectionHeader } from '@/components/ui';
+import { AppText, Banner, ChipGroup, GloveButton, Screen, SectionHeader } from '@/components/ui';
 import { FreixoRouteCard } from '@/components/community/FreixoRouteCard';
-import { freixoRoutes } from '@/data/freixoRoutes';
+import { freixoRoutes, GALP_FREIXO } from '@/data/freixoRoutes';
+import { COUNTRY_NAMES, regionOf, ROUTE_THEMES } from '@/data/themes';
+import type { CountryCode, RouteTheme } from '@/domain/types';
 import { useRecording } from '@/state/useRecording';
+import { colors, radius, spacing, touch } from '@/theme';
 import { formatKm } from '@/utils/format';
+
+type ThemeFilter = 'todos' | RouteTheme;
+const PAGE = 6;
+const freixoRegion = regionOf(GALP_FREIXO.coord, 'PT');
 
 export default function ComunidadeScreen() {
   const { source, routes } = useCommunityRoutes();
   const { recording } = useRecording();
+  const [theme, setTheme] = useState<ThemeFilter>('todos');
+  const [country, setCountry] = useState<'todos' | CountryCode>('todos');
+  const [region, setRegion] = useState('todas');
+  const [shown, setShown] = useState(PAGE);
+  const [allMine, setAllMine] = useState(false);
+
   const mine = routes.filter((r) => r.mine);
-  // Sem servidor não mostramos voltas inventadas: só as reais da comunidade.
-  const others = source === 'supabase' ? routes.filter((r) => !r.mine) : [];
   const pendingTotal = mine.reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
+
+  // Sem servidor não mostramos voltas inventadas: só as reais da comunidade.
+  const others = useMemo(
+    () => (source === 'supabase' ? routes.filter((r) => !r.mine) : []).map((r) => ({ route: r, region: regionOf(r.coord, r.country) })),
+    [routes, source],
+  );
+  const freixo = useMemo(() => freixoRoutes.map((r) => ({ route: r, country: 'PT' as CountryCode, region: freixoRegion })), []);
+
+  const inPlace = (c: CountryCode, reg: string) => (country === 'todos' || c === country) && (region === 'todas' || reg === region);
+  const countFor = (t: ThemeFilter) =>
+    others.filter((o) => (t === 'todos' || o.route.theme === t) && inPlace(o.route.country, o.region)).length +
+    freixo.filter((f) => (t === 'todos' || f.route.theme === t) && inPlace(f.country, f.region)).length;
+
+  const countries = useMemo(
+    () => [...new Set<CountryCode>([...others.map((o) => o.route.country), ...freixo.map((f) => f.country)])],
+    [others, freixo],
+  );
+  const regions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...others.filter((o) => country === 'todos' || o.route.country === country).map((o) => o.region),
+          ...freixo.filter((f) => country === 'todos' || f.country === country).map((f) => f.region),
+        ]),
+      ].sort((a, b) => a.localeCompare(b, 'pt')),
+    [others, freixo, country],
+  );
+
+  const list = others.filter((o) => (theme === 'todos' || o.route.theme === theme) && inPlace(o.route.country, o.region));
+  const freixoList = freixo.filter((f) => (theme === 'todos' || f.route.theme === theme) && inPlace(f.country, f.region));
+
+  const pickTheme = (t: ThemeFilter) => {
+    setTheme(t);
+    setShown(PAGE);
+  };
 
   return (
     <Screen brand title="Comunidade" subtitle="Grava as tuas voltas e descobre as dos outros motards">
@@ -39,28 +88,122 @@ export default function ComunidadeScreen() {
 
       {mine.length ? (
         <>
-          <SectionHeader title="As minhas voltas" />
-          {mine.map((r) => (
+          <SectionHeader
+            title="As minhas voltas"
+            action={mine.length > 2 ? { label: allMine ? 'Mostrar menos' : `Ver todas (${mine.length})`, onPress: () => setAllMine(!allMine) } : undefined}
+          />
+          {(allMine ? mine : mine.slice(0, 2)).map((r) => (
             <CommunityRouteCard key={r.id} route={r} />
           ))}
         </>
       ) : null}
 
-      <SectionHeader title="Da comunidade" hint="Voltas públicas, as mais recentes primeiro" />
-      {others.map((r) => (
-        <CommunityRouteCard key={r.id} route={r} />
+      <SectionHeader title="Explorar por tema" hint="Escolhe um tema e filtra por país ou região" />
+      <View style={styles.grid}>
+        <ThemeTile icon="view-grid-outline" label="Todos" count={countFor('todos')} active={theme === 'todos'} onPress={() => pickTheme('todos')} />
+        {ROUTE_THEMES.map((t) => (
+          <ThemeTile
+            key={t.id}
+            icon={t.icon}
+            label={t.label}
+            count={countFor(t.id)}
+            active={theme === t.id}
+            onPress={() => pickTheme(t.id)}
+          />
+        ))}
+      </View>
+
+      {countries.length > 1 ? (
+        <ChipGroup<'todos' | CountryCode>
+          accessibilityLabel="Filtrar por país"
+          value={country}
+          onChange={(c) => {
+            setCountry(c);
+            setRegion('todas');
+            setShown(PAGE);
+          }}
+          options={[{ value: 'todos', label: 'Todos os países' }, ...countries.map((c) => ({ value: c, label: COUNTRY_NAMES[c] }))]}
+        />
+      ) : null}
+      {regions.length > 1 ? (
+        <ChipGroup<string>
+          accessibilityLabel="Filtrar por região"
+          value={region}
+          onChange={(r) => {
+            setRegion(r);
+            setShown(PAGE);
+          }}
+          activeColor={colors.route}
+          options={[{ value: 'todas', label: 'Todas as regiões' }, ...regions.map((r) => ({ value: r, label: r }))]}
+        />
+      ) : null}
+
+      {list.slice(0, shown).map((o) => (
+        <CommunityRouteCard key={o.route.id} route={o.route} />
       ))}
-      {!others.length ? (
-        <Banner tone="info" title="Ainda não há voltas partilhadas">
-          <AppText color="textSecondary">Grava a tua próxima volta e sê o primeiro a partilhar.</AppText>
+      {list.length > shown ? (
+        <GloveButton label={`Mostrar mais (${list.length - shown})`} icon="chevron-down" variant="secondary" onPress={() => setShown(shown + PAGE)} />
+      ) : null}
+      {!list.length ? (
+        <Banner tone="info" title={others.length ? 'Nenhuma volta da comunidade com estes filtros' : 'Ainda não há voltas partilhadas'}>
+          <AppText color="textSecondary">
+            {others.length ? 'Experimenta outro tema ou região.' : 'Grava a tua próxima volta e sê o primeiro a partilhar.'}
+          </AppText>
         </Banner>
       ) : null}
 
-      <SectionHeader title="Voltas míticas a partir do Freixo" hint="Saída da Galp do Freixo (Porto). Toca para planear com o traçado real." />
-      {freixoRoutes.map((r) => (
-        <FreixoRouteCard key={r.id} route={r} />
-      ))}
-
+      {freixoList.length ? (
+        <>
+          <SectionHeader title="Voltas míticas a partir do Freixo" hint="Saída da Galp do Freixo (Porto). Toca para planear com o traçado real." />
+          {freixoList.map((f) => (
+            <FreixoRouteCard key={f.route.id} route={f.route} />
+          ))}
+        </>
+      ) : null}
     </Screen>
   );
 }
+
+function ThemeTile(props: { icon: string; label: string; count: number; active: boolean; onPress: () => void }) {
+  const { icon, label, count, active, onPress } = props;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${label}, ${count} ${count === 1 ? 'volta' : 'voltas'}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, active && styles.tileOn, { opacity: pressed ? 0.85 : 1 }]}
+    >
+      <MaterialCommunityIcons
+        name={icon as ComponentProps<typeof MaterialCommunityIcons>['name']}
+        size={28}
+        color={active ? colors.primary : colors.textSecondary}
+      />
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {label}
+        </AppText>
+        <AppText variant="caption" color="textSecondary">
+          {count} {count === 1 ? 'volta' : 'voltas'}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: {
+    width: '48.5%',
+    minHeight: touch.glove + 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  tileOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+});

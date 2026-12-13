@@ -6,16 +6,60 @@ import { isBackendConfigured, sendLoginLink, signInWithCode, signOut, useSession
 import { AppText, Banner, Card, GloveButton } from '@/components/ui';
 import { colors, radius, spacing, touch, typography } from '@/theme';
 
-/** Entrar com link enviado por email (sem palavra-passe). */
+/** Conta com sessão iniciada: email, terminar sessão e apagar a conta (no fim do Perfil). */
 export function AccountCard() {
   const { session } = useSession();
+  const [deleting, setDeleting] = useState(false);
+  if (!session) return null;
+  return (
+    <Card accent={colors.success}>
+      <AppText variant="caption" color="textSecondary">
+        Sessão iniciada
+      </AppText>
+      <AppText variant="bodyStrong">{session.user.email}</AppText>
+      <GloveButton label="Terminar sessão" icon="log-out" variant="secondary" onPress={() => signOut()} />
+      <GloveButton
+        label="Apagar a minha conta"
+        icon="trash"
+        variant="danger"
+        loading={deleting}
+        onPress={() =>
+          Alert.alert(
+            'Apagar a conta e todos os dados?',
+            'Apaga para sempre o perfil, fotos, mota, voltas (também as partilhadas), viagens, contacto de confiança, perguntas e classificações. Não dá para desfazer.',
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Apagar tudo',
+                style: 'destructive',
+                onPress: async () => {
+                  setDeleting(true);
+                  try {
+                    await deleteMyAccount();
+                    Alert.alert('Conta apagada', 'Todos os teus dados foram apagados.');
+                  } catch (e) {
+                    Alert.alert('Não foi possível apagar', e instanceof Error ? e.message : String(e));
+                  } finally {
+                    setDeleting(false);
+                  }
+                },
+              },
+            ],
+          )
+        }
+      />
+    </Card>
+  );
+}
+
+/** Registo e entrada com código enviado por email (sem palavra-passe). */
+export function SignInForm({ onReadPolicy }: { onReadPolicy?: () => void } = {}) {
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'sent'>('email');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const consent = usePrivacyConsent();
   const [checked, setChecked] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [code, setCode] = useState('');
 
   if (!isBackendConfigured) {
@@ -23,48 +67,6 @@ export function AccountCard() {
       <Banner tone="info" title="Modo demonstração">
         <AppText color="textSecondary">Sem servidor ligado: os dados são de exemplo e não ficam guardados.</AppText>
       </Banner>
-    );
-  }
-
-  if (session) {
-    return (
-      <Card accent={colors.success}>
-        <AppText variant="caption" color="textSecondary">
-          Sessão iniciada
-        </AppText>
-        <AppText variant="bodyStrong">{session.user.email}</AppText>
-        <GloveButton label="Terminar sessão" icon="log-out" variant="secondary" onPress={() => signOut()} />
-        <GloveButton
-          label="Apagar a minha conta"
-          icon="trash"
-          variant="danger"
-          loading={deleting}
-          onPress={() =>
-            Alert.alert(
-              'Apagar a conta e todos os dados?',
-              'Apaga para sempre o perfil, fotos, mota, voltas (também as partilhadas), viagens, contacto de confiança, perguntas e classificações. Não dá para desfazer.',
-              [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                  text: 'Apagar tudo',
-                  style: 'destructive',
-                  onPress: async () => {
-                    setDeleting(true);
-                    try {
-                      await deleteMyAccount();
-                      Alert.alert('Conta apagada', 'Todos os teus dados foram apagados.');
-                    } catch (e) {
-                      Alert.alert('Não foi possível apagar', e instanceof Error ? e.message : String(e));
-                    } finally {
-                      setDeleting(false);
-                    }
-                  },
-                },
-              ],
-            )
-          }
-        />
-      </Card>
     );
   }
 
@@ -82,10 +84,10 @@ export function AccountCard() {
 
   return (
     <Card accent={colors.primary}>
-      <AppText variant="h3">Entrar</AppText>
+      <AppText variant="h3">{step === 'email' ? 'Regista-te ou entra' : 'Confirma o código'}</AppText>
       {step === 'email' ? (
         <>
-          <AppText color="textSecondary">Enviamos-te um código e um link por email. Sem palavras-passe.</AppText>
+          <AppText color="textSecondary">Escreve o teu email. Enviamos-te um código de 6 dígitos para confirmares: serve para criar a conta e para voltar a entrar. Sem palavras-passe.</AppText>
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -97,7 +99,7 @@ export function AccountCard() {
             accessibilityLabel="Email"
             style={styles.input}
           />
-          {consent.accepted ? null : <ConsentCheck value={checked} onChange={setChecked} />}
+          {consent.accepted ? null : <ConsentCheck value={checked} onChange={setChecked} onReadPolicy={onReadPolicy} />}
           <GloveButton
             label="Enviar código"
             icon="mail"

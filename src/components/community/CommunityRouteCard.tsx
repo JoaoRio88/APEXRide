@@ -4,6 +4,7 @@ import { RouteThumb } from '@/components/map/RouteThumb';
 import { AppText, Card, Photo, Tag } from '@/components/ui';
 import { communityPhotos } from '@/data/mock/media';
 import { countryFlags } from '@/data/mock/countries';
+import { themeLabel } from '@/data/themes';
 import type { CommunityRoute, RoadSurface } from '@/domain/types';
 import { colors, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
@@ -47,6 +48,7 @@ export function CommunityRouteCard({ route, demo }: { route: CommunityRoute; dem
             {route.avgStars != null ? (
               <Tag filled icon="star" label={`${route.avgStars.toFixed(1).replace('.', ',')} (${route.ratings})`} color={colors.warning} />
             ) : null}
+            <Tag label={themeLabel(route.theme)} color={colors.primary} />
             {route.surface ? <Tag label={`asfalto ${route.surface}`} color={surfaceColor[route.surface]} /> : null}
             {route.mine && route.visibility === 'privada' ? <Tag label="privada" /> : null}
             {route.pendingQuestions ? (
