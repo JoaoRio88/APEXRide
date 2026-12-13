@@ -1,5 +1,6 @@
 import { communityRoutes as mockCommunity } from '@/data/mock/community';
-import type { CommunityRoute, CountryCode, LngLat, RoadSurface } from '@/domain/types';
+import type { CommunityRoute, CountryCode, LngLat, RoadSurface, RouteTheme } from '@/domain/types';
+import { countryAt } from '@/services/borders';
 import { simplify, toEwktLineString, type Recording } from '@/services/recording/recorder';
 import { supabase } from './supabase';
 import { trimEnds } from '@/services/recording/privacyTrim';
@@ -23,6 +24,7 @@ type Row = {
   coords: LngLat[] | null;
   questions?: number;
   pending_questions?: number;
+  theme?: RouteTheme | null;
 };
 
 function fromRow(r: Row): CommunityRoute {
@@ -39,13 +41,14 @@ function fromRow(r: Row): CommunityRoute {
     ratings: Number(r.ratings ?? 0),
     photos: Number(r.photos ?? 0),
     coord: geometry[0] ?? [0, 0],
-    country: r.countries[0] ?? 'PT',
+    country: r.countries[0] ?? (geometry[0] ? countryAt(geometry[0]) : null) ?? 'PT',
     geometry,
     visibility: r.visibility === 'publica' ? 'publica' : 'privada',
     mine: !!r.is_mine,
     publishedAt: r.published_at ?? undefined,
     questions: Number(r.questions ?? 0),
     pendingQuestions: Number(r.pending_questions ?? 0),
+    theme: r.theme ?? 'rotas',
   };
 }
 
@@ -84,6 +87,7 @@ export type PublishInput = {
   description?: string;
   surface: RoadSurface | null;
   visibility: 'publica' | 'privada';
+  theme: RouteTheme;
 };
 
 /** Guarda a volta gravada em `routes` (pública ou privada). Devolve o id. */
@@ -92,6 +96,7 @@ export async function publishRecording(userId: string, rec: Recording, input: Pu
   // Nunca guarda no servidor os primeiros e últimos 500 m (protege a morada de quem grava).
   const line = simplify(trimEnds(rec.points.map((p) => p.coord)), 10);
   if (line.length < 2) throw new Error('A volta é demasiado curta para guardar.');
+  const countries = [...new Set(line.map((c) => countryAt(c)).filter((c): c is CountryCode => !!c))];
   const { data, error } = await supabase
     .from('routes')
     .insert({
@@ -101,6 +106,8 @@ export async function publishRecording(userId: string, rec: Recording, input: Pu
       source: 'comunidade',
       visibility: input.visibility,
       surface: input.surface,
+      theme: input.theme,
+      countries,
       distance_km: Math.round(rec.distanceKm * 10) / 10,
       duration_min: Math.round(rec.movingMin),
       geom: toEwktLineString(line),

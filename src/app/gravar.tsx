@@ -5,9 +5,10 @@ import { useSession } from '@/api/auth';
 import { publishRecording } from '@/api/communityRoutes';
 import { beginRecording, clearRecording, finishRecording } from '@/api/recordingRunner';
 import { ApexMap } from '@/components/map/ApexMap';
-import { AccountCard } from '@/components/profile/AccountCard';
+import { SignInForm } from '@/components/profile/AccountCard';
 import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen } from '@/components/ui';
-import type { RoadSurface } from '@/domain/types';
+import type { RoadSurface, RouteTheme } from '@/domain/types';
+import { ROUTE_THEMES } from '@/data/themes';
 import { startTracking, stopTracking, type TrackingMode } from '@/platform/locationTracking';
 import { shareGpx } from '@/platform/share';
 import { trackToGpx } from '@/services/gpx';
@@ -33,6 +34,7 @@ export default function GravarScreen() {
   const [description, setDescription] = useState('');
   const [surface, setSurface] = useState<RoadSurface>('bom');
   const [visibility, setVisibility] = useState<Visibility>('privada');
+  const [theme, setTheme] = useState<RouteTheme>('curvas');
   const [saving, setSaving] = useState(false);
   const [, tick] = useState(0);
 
@@ -142,7 +144,7 @@ export default function GravarScreen() {
     }
     setSaving(true);
     try {
-      await publishRecording(session.user.id, recording, { title, description, surface, visibility });
+      await publishRecording(session.user.id, recording, { title, description, surface, visibility, theme });
       await clearRecording();
       Alert.alert(visibility === 'publica' ? 'Volta partilhada' : 'Volta guardada', 'Está em "As minhas voltas".');
       router.back();
@@ -190,6 +192,15 @@ export default function GravarScreen() {
             accessibilityLabel="Notas da volta"
           />
           <AppText variant="label" color="textSecondary">
+            Tema
+          </AppText>
+          <ChipGroup<RouteTheme>
+            accessibilityLabel="Tema da volta"
+            value={theme}
+            onChange={setTheme}
+            options={ROUTE_THEMES.map((t) => ({ value: t.id, label: t.label }))}
+          />
+          <AppText variant="label" color="textSecondary">
             Estado do asfalto
           </AppText>
           <ChipGroup<RoadSurface>
@@ -225,7 +236,7 @@ export default function GravarScreen() {
           <Banner tone="info" title="Entra para guardar">
             <AppText color="textSecondary">A volta fica guardada no telemóvel até entrares.</AppText>
           </Banner>
-          <AccountCard />
+          <SignInForm />
         </>
       ) : null}
       {isShareable(recording) && session ? (

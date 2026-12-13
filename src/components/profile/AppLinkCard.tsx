@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { linkContactByCode, myLinkCode, unlinkContact } from '@/api/safetyContacts';
-import { AppText, Card, GloveButton } from '@/components/ui';
+import { AppText, GloveButton } from '@/components/ui';
 import { colors, radius, spacing, touch, typography } from '@/theme';
 
 type Props = {
@@ -36,8 +36,7 @@ export function AppLinkCard({ linkedName, onLinked, contactSaved }: Props) {
   };
 
   return (
-    <Card accent={linkedName ? colors.success : colors.route}>
-      <AppText variant="h3">Avisos pela app</AppText>
+    <View style={{ gap: spacing.md }}>
       <AppText color="textSecondary">
         Se o teu contacto também tiver a APEXRide, recebe uma notificação automática e gratuita em cada chegada. Senão, envias tu pelo WhatsApp com um toque.
       </AppText>
@@ -92,7 +91,7 @@ export function AppLinkCard({ linkedName, onLinked, contactSaved }: Props) {
           {msg}
         </AppText>
       ) : null}
-    </Card>
+    </View>
   );
 }
 

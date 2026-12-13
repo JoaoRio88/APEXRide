@@ -89,6 +89,9 @@ export type MythicRoute = {
   highlights: string[];
 };
 
+/** Tema de uma volta da comunidade. */
+export type RouteTheme = 'miradouros' | 'rotas' | 'marginais' | 'curvas' | 'montanha';
+
 export type CommunityRoute = {
   id: string;
   title: string;
@@ -114,6 +117,7 @@ export type CommunityRoute = {
   questions?: number;
   /** Perguntas à espera da minha aprovação (só nas minhas voltas). */
   pendingQuestions?: number;
+  theme: RouteTheme;
 };
 
 export type RequirementLevel = 'obrigatorio' | 'recomendado';

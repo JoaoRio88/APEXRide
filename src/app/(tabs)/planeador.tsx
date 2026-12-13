@@ -10,7 +10,7 @@ import { RouteWeather } from '@/components/planner/RouteWeather';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
 import { WaypointList } from '@/components/planner/WaypointList';
-import { AppText, Card, GloveButton, HScroll, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
+import { AppText, Card, ChipGroup, GloveButton, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import { poiCategoryLabel } from '@/data/mock/pois';
@@ -154,26 +154,30 @@ export default function PlaneadorScreen() {
           </View>
         )}
 
-        <HScroll>
-          <PillToggle
-            icon="speedometer-outline"
-            label="Evitar autoestradas"
-            value={prefs.avoidMotorways}
-            onChange={(v) => dispatch({ type: 'setPref', key: 'avoidMotorways', value: v })}
+        <View style={{ gap: spacing.sm }}>
+          <AppText variant="label" color="textSecondary">
+            Por onde queres ir?
+          </AppText>
+          <ChipGroup<'nacionais' | 'autoestradas'>
+            accessibilityLabel="Tipo de estrada"
+            value={prefs.avoidMotorways ? 'nacionais' : 'autoestradas'}
+            onChange={(v) => {
+              dispatch({ type: 'setPref', key: 'avoidMotorways', value: v === 'nacionais' });
+              dispatch({ type: 'setPref', key: 'preferCurvy', value: v === 'nacionais' });
+            }}
+            options={[
+              { value: 'nacionais', label: 'Estradas nacionais' },
+              { value: 'autoestradas', label: 'Autoestradas' },
+            ]}
           />
+          {/* Sem portagens por defeito; só as aceita quem pedir. */}
           <PillToggle
             icon="cash-outline"
-            label="Sem portagens"
-            value={prefs.avoidTolls}
-            onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: v })}
+            label="Com portagens"
+            value={!prefs.avoidTolls}
+            onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: !v })}
           />
-          <PillToggle
-            icon="git-merge-outline"
-            label="Estradas nacionais"
-            value={prefs.preferCurvy}
-            onChange={(v) => dispatch({ type: 'setPref', key: 'preferCurvy', value: v })}
-          />
-        </HScroll>
+        </View>
 
         <WaypointList
           waypoints={waypoints}
