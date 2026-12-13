@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ComponentProps, useEffect, useMemo, useState } from 'react';
-import { useCommunityRoutes } from '@/api/communityRoutes';
-import { riderLevel } from '@/services/riderLevel';
+import { useIsAdmin } from '@/api/stats';
+import { BadgeMedal } from '@/components/profile/BadgeMedal';
+import { useRiderProgress } from '@/state/useRiderProgress';
 import { ApexMap } from '@/components/map/ApexMap';
 import { useSession } from '@/api/auth';
 import { useMyProfile } from '@/api/profile';
@@ -13,7 +14,7 @@ import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppText, Banner, Card, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader } from '@/components/ui';
+import { AppText, Banner, Card, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
 import { bikePhoto } from '@/data/mock/media';
 import { Ionicons } from '@expo/vector-icons';
 import { arrivalMessage, DEFAULT_ARRIVAL_TEMPLATE, TrustedContact } from '@/services/safety/stageArrival';
@@ -22,14 +23,6 @@ import { placeById } from '@/data/mock/places';
 import { colors, gradients, radius, shadows, spacing, touch, typography } from '@/theme';
 
 const demoBike = { brand: 'BMW', model: 'R 1300 GS', year: 2024 as number | null, km: 21350 as number | null, serviceEveryKm: 10000, nextServiceInKm: 1200 };
-type Badge = { id: string; name: string; detail: string; icon: ComponentProps<typeof MaterialCommunityIcons>['name']; earned: boolean; progress?: number };
-const badges: Badge[] = [
-  { id: 'conquistador-n2', name: 'Conquistador N2', detail: '739 km', icon: 'road-variant', earned: false, progress: 0 },
-  { id: 'senhor-do-douro', name: 'Senhor do Douro', detail: 'N222', icon: 'fruit-grapes', earned: false, progress: 0 },
-  { id: 'cruzador-fronteiras', name: 'Cruzador de Fronteiras', detail: '3 países', icon: 'passport', earned: false, progress: 0 },
-  { id: 'rei-dos-picos', name: 'Rei dos Picos', detail: 'Espanha', icon: 'image-filter-hdr', earned: false, progress: 0 },
-];
-
 export default function PerfilScreen() {
   const { state, dispatch } = useAppState();
   const contact = state.contact!;
@@ -63,18 +56,21 @@ export default function PerfilScreen() {
     ? { ...demoBike, brand: profile.bike.brand, model: profile.bike.model, year: profile.bike.year, km: profile.bike.km }
     : demoBike;
   const bikePhotoSrc = profile.bike ? (profile.bike.photoUrl ? { uri: profile.bike.photoUrl, page: '', credit: '' } : null) : bikePhoto;
-  // Estatísticas reais: só as voltas que o motard gravou (começam a zero).
-  const { routes: community, source } = useCommunityRoutes();
-  const mine = useMemo(() => (source === 'supabase' ? community.filter((r) => r.mine) : []), [community, source]);
-  const stats = useMemo(() => {
-    const km = Math.round(mine.reduce((a, r) => a + r.distanceKm, 0));
-    return { km, routes: mine.length, countries: new Set(mine.map((r) => r.country)).size, ...riderLevel(km) };
-  }, [mine]);
+  // Estatísticas reais (começam a zero): voltas gravadas, selos e nível.
+  const progress = useRiderProgress();
+  const { mine, level } = progress;
+  const stats = { km: progress.stats.km, routes: progress.stats.rides, countries: progress.stats.countries, level: level.level, title: level.title };
+  const isAdmin = useIsAdmin(userId);
+  // Na faixa do perfil: primeiro os conquistados, depois os mais perto de ficar completos.
+  const shelf = useMemo(
+    () => [...progress.badges].sort((x, y) => Number(y.earned) - Number(x.earned) || y.progress - x.progress).slice(0, 8),
+    [progress.badges],
+  );
   const riddenLines = useMemo(
     () => mine.filter((r) => r.geometry.length > 1).map((r) => ({ id: r.id, coords: r.geometry, color: colors.primary, width: 4 })),
     [mine],
   );
-  const nextBadge = badges.find((b) => !b.earned);
+  const nextBadge = progress.next;
 
   const save = async () => {
     if (!userId) return;
@@ -112,12 +108,24 @@ export default function PerfilScreen() {
               <AppText variant="label" style={{ color: colors.primary, fontWeight: '800' }}>
                 {stats.title}
               </AppText>
+              {isAdmin ? <Tag label="Admin" color={colors.route} filled icon="shield-checkmark" /> : null}
             </View>
             <AppText variant="caption" color="textSecondary">
-              Nível {stats.level} · {stats.km.toLocaleString('pt-PT')} km percorridos
+              Nível {stats.level} · {stats.km.toLocaleString('pt-PT')} km · {progress.earned} {progress.earned === 1 ? 'selo' : 'selos'}
             </AppText>
           </View>
         </View>
+        {level.nextTitle ? (
+          <View style={{ gap: spacing.xs }}>
+            <ProgressBar value={level.progress} color={colors.primary} />
+            <AppText variant="caption" color="textSecondary">
+              Faltam {(level.nextTitleAtPoints! - level.points).toLocaleString('pt-PT')} pontos para {level.nextTitle} (1 km = 1 ponto, cada selo = 150)
+            </AppText>
+          </View>
+        ) : null}
+        {isAdmin ? (
+          <GloveButton label="Painel de administração" icon="stats-chart" variant="secondary" onPress={() => router.push('/admin')} />
+        ) : null}
         <GloveButton
           label={profile.displayName || hasBike ? 'Editar perfil e mota' : 'Criar o meu perfil'}
           icon="create-outline"
@@ -207,25 +215,20 @@ export default function PerfilScreen() {
         </View>
       </Card>
 
-      <SectionHeader title="Conquistas e selos" hint="Passaporte de viagem" />
+      <SectionHeader
+        title="Conquistas e selos"
+        hint={`${progress.earned} de ${progress.badges.length} na caderneta`}
+        action={{ label: 'Ver caderneta', onPress: () => router.push('/selos') }}
+      />
       <HScroll>
-        {badges.map((b) => (
-          <View key={b.id} style={[styles.badge, !b.earned && { opacity: 0.45 }]} accessibilityLabel={`${b.name}${b.earned ? '' : ', por conquistar'}`}>
-            <View style={styles.medalOuter}>
-              <View style={styles.medal}>
-                <MaterialCommunityIcons name={b.icon} size={46} color={b.earned ? '#7A3B12' : '#8D8676'} />
-              </View>
-              {b.earned ? (
-                <View style={styles.medalCheck}>
-                  <Ionicons name="checkmark" size={14} color="#fff" />
-                </View>
-              ) : null}
-            </View>
+        {shelf.map((b) => (
+          <View key={b.id} style={[styles.badge, !b.earned && { opacity: 0.6 }]} accessibilityLabel={`${b.name}${b.earned ? '' : ', por conquistar'}`}>
+            <BadgeMedal icon={b.icon} earned={b.earned} />
             <AppText variant="label" style={{ textAlign: 'center' }} numberOfLines={2}>
               {b.name}
             </AppText>
-            <AppText variant="caption" color="textSecondary">
-              {b.detail}
+            <AppText variant="caption" color="textSecondary" style={{ textAlign: 'center' }} numberOfLines={2}>
+              {b.earned ? 'Conquistado' : b.how}
             </AppText>
           </View>
         ))}
@@ -233,11 +236,12 @@ export default function PerfilScreen() {
       {nextBadge ? (
         <View style={{ gap: spacing.xs }}>
           <AppText color="textSecondary">
-            Próximo selo: <AppText variant="bodyStrong">{nextBadge.name} ({Math.round((nextBadge.progress ?? 0) * 100)}%)</AppText>
+            Próximo selo: <AppText variant="bodyStrong">{nextBadge.name} ({Math.round(nextBadge.progress * 100)}%)</AppText>
           </AppText>
-          <ProgressBar value={nextBadge.progress ?? 0} color={colors.primary} />
+          <ProgressBar value={nextBadge.progress} color={colors.primary} />
         </View>
       ) : null}
+      <GloveButton label="Ver a caderneta de selos" icon="ribbon-outline" variant="secondary" onPress={() => router.push('/selos')} />
 
       <SectionHeader title="Conta" action={{ label: 'Privacidade', onPress: () => router.push('/privacidade') }} />
       <AccountCard />
@@ -344,40 +348,6 @@ const styles = StyleSheet.create({
   okRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.xs },
   badge: { width: 124, alignItems: 'center', gap: spacing.xs },
-  // Medalhão "ilustrado": anel dourado + centro creme com gradiente radial.
-  medalOuter: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    padding: 5,
-    backgroundImage: 'linear-gradient(135deg, #F7D58B 0%, #C98B2E 50%, #8A5A17 100%)',
-    backgroundColor: '#C98B2E',
-    boxShadow: '0px 6px 18px rgba(201,139,46,0.35)',
-  },
-  medal: {
-    flex: 1,
-    borderRadius: 50,
-    backgroundImage: gradients.medal,
-    backgroundColor: '#F0E2C4',
-    borderWidth: 2,
-    borderColor: 'rgba(122,59,18,0.35)',
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  medalCheck: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.success,
-    borderWidth: 2,
-    borderColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   input: {
     minHeight: touch.glove,
     borderRadius: radius.md,
