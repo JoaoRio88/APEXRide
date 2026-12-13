@@ -83,7 +83,7 @@ export function gearAdvice(points: PointWeather[]): GearAdvice[] {
   const snow = points.filter((p) => p.hour && has(p.hour.symbol, 'snow', 'sleet'));
   const fog = points.filter((p) => p.hour && has(p.hour.symbol, 'fog'));
   const thunder = points.filter((p) => p.hour && has(p.hour.symbol, 'thunder'));
-  const where = (ps: PointWeather[]) => ps.slice(0, 3).map((p) => p.name).join(', ');
+  const where = (ps: PointWeather[]) => [...new Set(ps.map((p) => p.name))].slice(0, 3).join(', ');
   const out: GearAdvice[] = [];
 
   if (snow.length) {

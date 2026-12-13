@@ -12,7 +12,7 @@ export type Photo = {
   credit: string;
 };
 
-const commons = (file: string): Photo => ({
+export const commons = (file: string): Photo => ({
   uri: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=800`,
   page: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
   credit: 'Wikimedia Commons',

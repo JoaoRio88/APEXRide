@@ -1,20 +1,19 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
 import { AppText, Banner, GloveButton, Screen, SectionHeader } from '@/components/ui';
-import { communityRoutes as demoRoutes } from '@/data/mock/community';
+import { FreixoRouteCard } from '@/components/community/FreixoRouteCard';
+import { freixoRoutes } from '@/data/freixoRoutes';
 import { useRecording } from '@/state/useRecording';
-import { spacing } from '@/theme';
 import { formatKm } from '@/utils/format';
 
 export default function ComunidadeScreen() {
   const { source, routes } = useCommunityRoutes();
   const { recording } = useRecording();
   const mine = routes.filter((r) => r.mine);
-  const others = routes.filter((r) => !r.mine);
+  // Sem servidor não mostramos voltas inventadas: só as reais da comunidade.
+  const others = source === 'supabase' ? routes.filter((r) => !r.mine) : [];
   const pendingTotal = mine.reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
-  const showDemo = source === 'exemplos' || others.length === 0;
 
   return (
     <Screen brand title="Comunidade" subtitle="Grava as tuas voltas e descobre as dos outros motards">
@@ -51,25 +50,17 @@ export default function ComunidadeScreen() {
       {others.map((r) => (
         <CommunityRouteCard key={r.id} route={r} />
       ))}
-      {source === 'supabase' && !others.length ? (
+      {!others.length ? (
         <Banner tone="info" title="Ainda não há voltas partilhadas">
           <AppText color="textSecondary">Grava a tua próxima volta e sê o primeiro a partilhar.</AppText>
         </Banner>
       ) : null}
 
-      {showDemo && source === 'supabase' ? (
-        <View style={{ gap: spacing.md }}>
-          <SectionHeader title="Exemplos" hint="Dados de demonstração, para veres como fica" />
-          {demoRoutes.map((r) => (
-            <CommunityRouteCard key={r.id} route={r} demo />
-          ))}
-        </View>
-      ) : null}
-      {source === 'exemplos' ? (
-        <AppText variant="caption" color="textMuted">
-          Sem ligação ao servidor: a mostrar exemplos de demonstração.
-        </AppText>
-      ) : null}
+      <SectionHeader title="Voltas míticas a partir do Freixo" hint="Saída da Galp do Freixo (Porto). Toca para planear com o traçado real." />
+      {freixoRoutes.map((r) => (
+        <FreixoRouteCard key={r.id} route={r} />
+      ))}
+
     </Screen>
   );
 }

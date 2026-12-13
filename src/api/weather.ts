@@ -76,3 +76,35 @@ export function useRouteWeather(route: PlannedRoute | null, departure: number): 
 
   return route ? state : { status: 'a-carregar' };
 }
+
+export type LocalWeather =
+  | { status: 'a-carregar' }
+  | { status: 'indisponivel'; reason: string }
+  | { status: 'ok'; hours: HourForecast[] };
+
+/** Previsão hora a hora (próximas 24 h) num ponto, ex.: a posição atual. */
+export function useLocalWeather(lat: number, lon: number): LocalWeather {
+  const [state, setState] = useState<LocalWeather>({ status: 'a-carregar' });
+  // Arredonda para a célula de 0,1° para não pedir de novo a cada passo do GPS.
+  const cell = `${lat.toFixed(1)},${lon.toFixed(1)}`;
+  useEffect(() => {
+    if (!supabase) {
+      setState({ status: 'indisponivel', reason: 'Sem ligação ao servidor.' });
+      return;
+    }
+    let alive = true;
+    const [la, lo] = cell.split(',').map(Number);
+    fetchForecast(la, lo)
+      .then((f) => {
+        if (!alive) return;
+        const now = Date.now() - 3600_000;
+        const hours = (f?.hours ?? []).filter((h) => new Date(h.t).getTime() >= now).slice(0, 24);
+        setState(hours.length ? { status: 'ok', hours } : { status: 'indisponivel', reason: 'Sem previsão para aqui.' });
+      })
+      .catch(() => alive && setState({ status: 'indisponivel', reason: 'Não foi possível obter a previsão.' }));
+    return () => {
+      alive = false;
+    };
+  }, [cell]);
+  return state;
+}
