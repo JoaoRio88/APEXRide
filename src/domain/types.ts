@@ -68,6 +68,10 @@ export type Maneuver = {
   street?: string;
   /** Saída da rotunda (1.ª, 2.ª…). */
   exit?: number;
+  /** Frase para dizer em voz alta no momento da manobra. */
+  verbal?: string;
+  /** Frase curta para o aviso antecipado ("Daqui a 400 metros, …"). */
+  verbalAlert?: string;
 };
 
 export type Stage = {

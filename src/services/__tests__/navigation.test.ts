@@ -122,3 +122,42 @@ test('viagem: recálculo troca o traçado da etapa atual', () => {
   assert.equal(next.navSeg, 0);
   assert.equal(next.reroutedAt, 5000);
 });
+
+test('voz: aviso ao longe, perto e no momento, sem repetir', async () => {
+  const { voiceCue, speakDistance } = await import('../trip/voice');
+  const m: Maneuver = { kind: 'direita', instruction: 'Vire à direita para a N103.', verbal: 'Vire à direita para a N103.', verbalAlert: 'Vire à direita.', beginIndex: 7, lengthKm: 1 };
+  const nav = (d: number) => ({ ...navigationInfo(stage, L[0]), next: m, distanceToNextKm: d, offRoute: false });
+  const spoken = new Set<string>();
+  assert.equal(voiceCue(nav(5), '0.0', 'Bragança', spoken), null);
+  const longe = voiceCue(nav(2), '0.0', 'Bragança', spoken);
+  assert.equal(longe?.text, 'Daqui a 2 quilómetros, vire à direita.');
+  spoken.add(longe!.key);
+  assert.equal(voiceCue(nav(1.9), '0.0', 'Bragança', spoken), null);
+  const perto = voiceCue(nav(0.4), '0.0', 'Bragança', spoken);
+  assert.equal(perto?.text, 'Daqui a 400 metros, vire à direita.');
+  spoken.add(perto!.key);
+  const agora = voiceCue(nav(0.05), '0.0', 'Bragança', spoken);
+  assert.equal(agora?.text, 'Vire à direita para a N103.');
+  spoken.add(agora!.key);
+  assert.equal(voiceCue(nav(0.03), '0.0', 'Bragança', spoken), null);
+  // Rota recalculada: novo traçado, volta a falar.
+  assert.ok(voiceCue(nav(0.05), '0.1', 'Bragança', spoken));
+  assert.equal(speakDistance(0.36), '400 metros');
+  assert.equal(speakDistance(1.2), '1 quilómetro');
+});
+
+test('voz: chegada', async () => {
+  const { voiceCue } = await import('../trip/voice');
+  const m: Maneuver = { kind: 'chegada', instruction: 'Chegou.', beginIndex: 4, lengthKm: 0 };
+  const nav = (d: number) => ({ ...navigationInfo(stage, L[0]), next: m, distanceToNextKm: d, offRoute: false });
+  assert.equal(voiceCue(nav(0.3), 's', 'Bragança', new Set())?.text, 'Daqui a 300 metros, chega a Bragança.');
+  assert.equal(voiceCue(nav(0.02), 's', 'Bragança', new Set())?.text, 'Chegou a Bragança.');
+});
+
+test('Photon: ponto no mapa sem morada fica com coordenadas', async () => {
+  const { pointPlace, buildPhotonReverseUrl } = await import('../geocoding/photon');
+  const p = pointPlace([-7.47123, 41.74001], 'PT');
+  assert.equal(p.name, 'Ponto no mapa');
+  assert.equal(p.coord[0], -7.47123);
+  assert.ok(buildPhotonReverseUrl([-7.47, 41.74]).includes('/reverse?lon=-7.47000&lat=41.74000'));
+});
