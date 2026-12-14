@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ComponentProps, useEffect, useState } from 'react';
+import { ComponentProps, useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { endTrip, markNoticeSentManually, nextStage, rerouteFrom, storedContact } from '@/api/tripRunner';
@@ -12,6 +12,8 @@ import { countryFlags } from '@/data/mock/countries';
 import type { ManeuverKind } from '@/domain/types';
 import { openManualNotice } from '@/platform/messaging';
 import { stopTracking, TrackingMode } from '@/platform/locationTracking';
+import { setVoiceEnabled, speak, stopSpeaking, voiceAvailable, voiceEnabled } from '@/platform/voice';
+import { voiceCue } from '@/services/trip/voice';
 import { formatNavDistance } from '@/services/trip/navigation';
 import { ActiveTrip, tripProgress } from '@/services/trip/tripEngine';
 import { colors, isLight, radius, shadows, spacing, touch } from '@/theme';
@@ -61,6 +63,8 @@ export function NavigationView({ trip, mode }: { trip: ActiveTrip; mode: Trackin
   const [overview, setOverview] = useState(false);
   const [menu, setMenu] = useState(false);
   const [rerouting, setRerouting] = useState(false);
+  const [voice, setVoice] = useState(false);
+  const spoken = useRef(new Set<string>());
 
   const p = tripProgress(trip);
   const nav = p.nav;
@@ -74,6 +78,40 @@ export function NavigationView({ trip, mode }: { trip: ActiveTrip; mode: Trackin
     setRerouting(true);
     rerouteFrom(pos).finally(() => setRerouting(false));
   }, [off, pos?.[0], pos?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Voz: liga com a preferência guardada (ligada por defeito) e anuncia a partida.
+  useEffect(() => {
+    if (!voiceAvailable) return;
+    voiceEnabled().then((on) => {
+      setVoice(on);
+      if (on) speak(`A iniciar a navegação para ${trip.stages[trip.current].to.name}.`);
+    });
+    return () => stopSpeaking();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!voice || !nav) return;
+    if (off) {
+      const key = `fora:${trip.current}:${trip.reroutedAt ?? 0}`;
+      if (!spoken.current.has(key)) {
+        spoken.current.add(key);
+        speak('Saiu da rota. A recalcular.');
+      }
+      return;
+    }
+    const cue = voiceCue(nav, `${trip.current}.${trip.reroutedAt ?? 0}`, p.stage.to.name, spoken.current);
+    if (cue) {
+      spoken.current.add(cue.key);
+      speak(cue.text);
+    }
+  }, [voice, pos?.[0], pos?.[1], off, trip.current, trip.reroutedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggleVoice = () => {
+    const on = !voice;
+    setVoice(on);
+    setVoiceEnabled(on);
+    if (on) speak('Indicações por voz ligadas.');
+  };
 
   const laterMin = trip.stages.slice(trip.current + 1).reduce((a, s) => a + s.durationMin, 0);
   const eta = Date.now() + (p.remainingMin + laterMin) * 60000;
@@ -183,6 +221,13 @@ export function NavigationView({ trip, mode }: { trip: ActiveTrip; mode: Trackin
         ) : null}
 
         <View style={styles.side}>
+          {voiceAvailable ? (
+            <RoundButton
+              icon={voice ? 'volume-high' : 'volume-off'}
+              label={voice ? 'Desligar a voz' : 'Ligar a voz'}
+              onPress={toggleVoice}
+            />
+          ) : null}
           {!following || overview ? (
             <RoundButton
               icon="navigation-variant"
@@ -321,7 +366,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.overlay,
   },
-  side: { alignItems: 'flex-end' },
+  side: { alignItems: 'flex-end', gap: spacing.sm },
   round: {
     width: touch.glove,
     height: touch.glove,

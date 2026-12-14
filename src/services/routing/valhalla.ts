@@ -41,6 +41,8 @@ export type ValhallaManeuver = {
   street_names?: string[];
   begin_street_names?: string[];
   roundabout_exit_count?: number;
+  verbal_pre_transition_instruction?: string;
+  verbal_transition_alert_instruction?: string;
 };
 type ValhallaLeg = { shape: string; summary: Summary; maneuvers?: ValhallaManeuver[] };
 export type ValhallaResponse = { trip: { legs: ValhallaLeg[]; summary: Summary } };
@@ -78,6 +80,8 @@ export function parseManeuvers(list: ValhallaManeuver[] | undefined): Maneuver[]
     lengthKm: m.length,
     street: (m.street_names ?? m.begin_street_names)?.[0],
     exit: m.roundabout_exit_count,
+    verbal: m.verbal_pre_transition_instruction,
+    verbalAlert: m.verbal_transition_alert_instruction,
   }));
 }
 

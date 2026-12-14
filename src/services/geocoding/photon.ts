@@ -92,3 +92,33 @@ export async function searchPhoton(query: string, opts: { near?: LngLat; signal?
   if (!res.ok) throw new Error(`Photon ${res.status}`);
   return parsePhoton(await res.json());
 }
+
+export const PHOTON_REVERSE_URL = 'https://photon.komoot.io/reverse';
+
+export function buildPhotonReverseUrl(p: LngLat): string {
+  return `${PHOTON_REVERSE_URL}?lon=${p[0].toFixed(5)}&lat=${p[1].toFixed(5)}&limit=1`;
+}
+
+/** Ponto tocado no mapa sem morada conhecida (sem rede ou no meio do monte). */
+export function pointPlace(p: LngLat, country: CountryCode, name = 'Ponto no mapa'): Place {
+  return { id: `ponto:${p[0].toFixed(5)},${p[1].toFixed(5)}`, name, region: `${p[1].toFixed(4)}, ${p[0].toFixed(4)}`, country, coord: p };
+}
+
+/**
+ * Nome do sítio onde o motard tocou no mapa (rua, local ou localidade). O ponto
+ * fica sempre onde tocou: o nome é só para a lista de paragens.
+ */
+export async function reversePhoton(p: LngLat, country: CountryCode, signal?: AbortSignal): Promise<Place> {
+  try {
+    const res = await fetch(buildPhotonReverseUrl(p), {
+      signal,
+      headers: { Accept: 'application/json', 'User-Agent': 'APEXRide/1.0 (app de rotas de mota)' },
+    });
+    if (!res.ok) throw new Error(`Photon ${res.status}`);
+    const found = parsePhoton(await res.json())[0];
+    if (!found) return pointPlace(p, country);
+    return { ...pointPlace(p, found.country, found.name), region: found.region || pointPlace(p, country).region };
+  } catch {
+    return pointPlace(p, country);
+  }
+}

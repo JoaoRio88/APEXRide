@@ -15,7 +15,9 @@ import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import { poiCategoryLabel } from '@/data/mock/pois';
 import { routeToGpx } from '@/services/gpx';
-import { nearestPlace, poisAlongRoute } from '@/services/pois';
+import { countryAt } from '@/services/borders';
+import { reversePhoton } from '@/services/geocoding/photon';
+import { poisAlongRoute } from '@/services/pois';
 import { planRoute } from '@/services/routing';
 import { shareGpx } from '@/platform/share';
 import { endTrip, startTrip } from '@/api/tripRunner';
@@ -64,15 +66,26 @@ export default function PlaneadorScreen() {
   const notifying = state.notifyPerStage && !!state.contact?.consentGiven;
   const along = useMemo(() => (route ? poisAlongRoute(route.geometry, 12) : []), [route]);
 
-  const onMapPress = (coord: [number, number]) => {
-    const p = nearestPlace(coord);
-    if (p) {
-      planTo(p);
-      setTapNote(`${p.name} adicionada`);
-    } else {
-      setTapNote('Nenhuma vila por perto — toca mais perto de uma localidade');
+  // Tocar no mapa: o ponto exato passa a ser destino (ou paragem, se já houver destino).
+  const onMapPress = async (coord: [number, number]) => {
+    const country = countryAt(coord);
+    if (!country) {
+      setTapNote('Esse ponto fica fora de Portugal, Espanha, França e Andorra');
+      return;
     }
+    setTapNote('A procurar o nome deste sítio…');
+    const p = await reversePhoton(coord, country);
+    planTo(p);
+    setTapNote(waypoints.length ? `${p.name}: novo destino. O anterior fica como paragem (podes mudar a ordem).` : `${p.name} é o destino`);
   };
+
+  // Rota calculada sozinha sempre que os pontos ou as preferências mudam.
+  const waypointKey = waypoints.map((w) => w.key).join('|');
+  useEffect(() => {
+    if (route || waypoints.length < 2) return;
+    const t = setTimeout(() => calculate(), 600);
+    return () => clearTimeout(t);
+  }, [waypointKey, prefs.avoidMotorways, prefs.avoidTolls, prefs.preferCurvy, route]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const calculate = async () => {
     setLoading(true);
@@ -142,7 +155,7 @@ export default function PlaneadorScreen() {
         height={440}
         bleed
         badge={offlineSaved ? 'Offline OK' : route ? 'Online' : undefined}
-        hint={tapNote ?? (route ? undefined : waypoints.length ? 'Toca numa vila para juntar uma paragem' : 'Toca numa cidade ou vila para ir até lá')}
+        hint={tapNote ?? (waypoints.length ? 'Toca no mapa para ir mais longe (o destino atual fica como paragem)' : 'Toca no mapa onde queres ir')}
       />
 
       <View style={styles.sheet}>
