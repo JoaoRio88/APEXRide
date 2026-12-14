@@ -4,7 +4,10 @@ import { RouteThumb } from '@/components/map/RouteThumb';
 import { AppText, Card, GloveButton, Photo, Tag } from '@/components/ui';
 import { FreixoRoute, GALP_FREIXO } from '@/data/freixoRoutes';
 import { commons } from '@/data/mock/media';
+import { startFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
+import { refreshPosition } from '@/state/useCurrentLocation';
+import { herePlace } from '@/state/usePlanDestination';
 import { colors, spacing } from '@/theme';
 import { lineLengthKm, wigglyLine } from '@/utils/geo';
 
@@ -16,8 +19,11 @@ export function FreixoRouteCard({ route }: { route: FreixoRoute }) {
   const sketch = pts.slice(1).flatMap((p, i) => wigglyLine(pts[i].coord, p.coord, 0.02, 2));
   const approxKm = Math.round((lineLengthKm(pts.map((p) => p.coord)) * 1.3) / 5) * 5;
 
-  const plan = () => {
-    dispatch({ type: 'setWaypoints', places: pts });
+  // Parte de onde o motard está: vai direto à primeira paragem (sem passar pelo Freixo,
+  // que é só o ponto de encontro habitual) e daí segue a volta.
+  const plan = async () => {
+    const fix = await refreshPosition();
+    dispatch({ type: 'setWaypoints', places: startFromHere(herePlace(fix.coord), route.stops).stops });
     dispatch({ type: 'setPref', key: 'preferCurvy', value: true });
     router.navigate('/planeador');
   };
@@ -40,7 +46,7 @@ export function FreixoRouteCard({ route }: { route: FreixoRoute }) {
       </View>
       <AppText variant="h3">{route.title}</AppText>
       <AppText variant="caption" color="textSecondary">
-        Saída: Galp do Freixo (Porto) · ≈ {approxKm} km · {route.roads}
+        Encontro habitual: Galp do Freixo (Porto) · ≈ {approxKm} km · {route.roads} · no Planear parte de onde estás
       </AppText>
       <AppText color="textSecondary">{route.pitch}</AppText>
       <View style={styles.tags}>

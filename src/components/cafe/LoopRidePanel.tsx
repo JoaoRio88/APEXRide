@@ -30,7 +30,7 @@ const cafeCache = new Map<string, RealCafe | null>();
  * Modo "Volta de X horas": diz quanto tempo tens e de onde sais, e a app propõe
  * voltas circulares por nacionais, com paragem num café a meio.
  */
-export function LoopRidePanel({ here }: { here: LngLat }) {
+export function LoopRidePanel({ here, refreshHere }: { here: LngLat; refreshHere: () => Promise<{ coord: LngLat }> }) {
   const { dispatch } = useAppState();
   const [hours, setHours] = useState<number>(2);
   const [road, setRoad] = useState<LoopRoad>('curvas');
@@ -40,10 +40,13 @@ export function LoopRidePanel({ here }: { here: LngLat }) {
 
   const options = useMemo(() => planLoops({ origin, hours, road, candidates: CANDIDATES }), [origin, hours, road]);
 
-  const plan = (o: LoopOption, cafe: RealCafe | null) => {
+  const plan = async (o: LoopOption, cafe: RealCafe | null) => {
+    // Partida e chegada na posição GPS do momento (se não escolheu outro sítio).
+    const start = from ?? herePlace((await refreshHere()).coord);
     const cafeStop: Place | null = cafe ? { id: cafe.id, name: cafe.name, region: o.cafeAt.name, country: o.cafeAt.country, coord: cafe.coord } : null;
-    const stops = o.stops.map((s) => (cafeStop && s.id === o.cafeAt.id ? cafeStop : s));
-    dispatch({ type: 'setWaypoints', places: stops });
+    const stops = o.stops.map((s, i) => (i === 0 || i === o.stops.length - 1 ? start : cafeStop && s.id === o.cafeAt.id ? cafeStop : s));
+    // O tempo que tens já inclui a paragem do café; a rota calculada é só a condução.
+    dispatch({ type: 'setWaypoints', places: stops, budgetMin: hours * 60 - stopMinutes(hours) });
     dispatch({ type: 'setPref', key: 'avoidMotorways', value: true });
     dispatch({ type: 'setPref', key: 'avoidTolls', value: true });
     dispatch({ type: 'setPref', key: 'preferCurvy', value: road === 'curvas' });

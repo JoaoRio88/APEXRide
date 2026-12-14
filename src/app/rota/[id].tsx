@@ -6,10 +6,13 @@ import { BorderAlert } from '@/components/planner/BorderAlert';
 import { StageList } from '@/components/planner/StageList';
 import { AppText, GloveButton, Metric, Screen, SectionHeader } from '@/components/ui';
 import { useMythicRoutes } from '@/api/mythicRoutes';
-import { mythicPlanned } from '@/services/mythic';
+import { mythicPlanned, mythicStops } from '@/services/mythic';
 import { planRoute } from '@/services/routing';
 import type { PlannedRoute } from '@/domain/types';
+import { routeFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
+import { useCurrentLocation } from '@/state/useCurrentLocation';
+import { herePlace } from '@/state/usePlanDestination';
 import { colors, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
@@ -18,12 +21,14 @@ export default function MythicRouteScreen() {
   const { state, dispatch } = useAppState();
   const route = useMythicRoutes().find((r) => r.id === id);
   const [real, setReal] = useState<PlannedRoute | null>(null);
+  const { coord, source, refresh } = useCurrentLocation();
+  const [going, setGoing] = useState(false);
 
   // Traçado real (Valhalla); até chegar, mostra a estimativa local.
   useEffect(() => {
     if (!route) return;
     let alive = true;
-    planRoute(route.stops, { avoidMotorways: true, avoidTolls: true, preferCurvy: true })
+    planRoute(mythicStops(route), { avoidMotorways: true, avoidTolls: true, preferCurvy: true })
       .then((r) => alive && r.engine === 'valhalla' && setReal(r))
       .catch(() => undefined);
     return () => {
@@ -38,6 +43,17 @@ export default function MythicRouteScreen() {
     );
   }
   const planned = real ?? mythicPlanned(route);
+  const approach = routeFromHere(herePlace(coord), route.stops, route.circular);
+  const entry = approach.stops[approach.added ? 1 : 0];
+
+  // Junta a ligação desde onde o motard está até ao início do trajeto, e daí segue o trajeto.
+  const go = async () => {
+    setGoing(true);
+    const fix = await refresh();
+    setGoing(false);
+    dispatch({ type: 'setWaypoints', places: routeFromHere(herePlace(fix.coord), route.stops, route.circular).stops });
+    router.navigate('/planeador');
+  };
 
   return (
     <Screen>
@@ -62,14 +78,19 @@ export default function MythicRouteScreen() {
       ))}
       <SectionHeader title="Etapas" />
       <StageList route={planned} notify={state.notifyPerStage} />
+      <AppText variant="caption" color="textSecondary">
+        {approach.added
+          ? `Primeiro levamos-te de ${source === 'gps' ? 'onde estás' : 'Porto (demo, sem GPS)'} até ${entry.name} (≈ ${formatKm(approach.approachKm)}, ${formatDuration(approach.approachMin)}) e aí entras no trajeto.${route.circular ? ` Como é uma volta circular, entras no ponto mais perto de ti e terminas outra vez em ${entry.name}.` : ''}`
+          : route.circular
+            ? 'Já estás em cima da volta: começas aqui, dás a volta completa e terminas no mesmo sítio.'
+            : `Já estás no início do trajeto, em ${route.stops[0].name}.`}
+      </AppText>
       <GloveButton
-        label="Abrir no Planeador"
+        label={approach.added ? `Ir até ${entry.name} e fazer a rota` : 'Fazer a rota'}
         icon="navigate"
         size="hero"
-        onPress={() => {
-          dispatch({ type: 'setWaypoints', places: route.stops });
-          router.navigate('/planeador');
-        }}
+        loading={going}
+        onPress={go}
       />
     </Screen>
   );

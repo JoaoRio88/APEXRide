@@ -62,6 +62,8 @@ export async function fetchMythicRoutes(): Promise<MythicRoute[] | null> {
       stops: stopsOf(r.stages),
       badgeId: r.badge_id ?? undefined,
       highlights: r.highlights ?? [],
+      // Ainda sem coluna na base de dados: herda dos dados locais (mesmo id ou mesmo nome).
+      circular: mockMythic.some((m) => m.circular && (m.id === r.id || slug(m.name) === slug(r.title))),
     }))
     .filter((r) => r.stops.length >= 2);
 }

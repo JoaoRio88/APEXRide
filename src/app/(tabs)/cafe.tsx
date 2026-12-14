@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RouteThumb } from '@/components/map/RouteThumb';
 import { LoopRidePanel } from '@/components/cafe/LoopRidePanel';
@@ -10,9 +10,10 @@ import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import type { CafeSuggestion, LngLat, Place, RoadType, TimeWindow } from '@/domain/types';
 import { ANTI_REPEAT_DAYS, roadTypeProfile, suggestCafeRides, timeWindowRange } from '@/services/cafeIdea';
-import { nearestPlace } from '@/services/pois';
+import { roundTripFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
 import { useCurrentLocation } from '@/state/useCurrentLocation';
+import { herePlace } from '@/state/usePlanDestination';
 import { colors, gradients, radius, spacing, touch } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 import { wigglyLine } from '@/utils/geo';
@@ -32,7 +33,14 @@ function demoHighlight(id: string) {
 }
 
 export default function CafeScreen() {
-  const { coord, source } = useCurrentLocation();
+  const { coord, source, refresh } = useCurrentLocation();
+  // Ao voltar a este separador, a posição pode já não ser a mesma (ex.: depois de uma volta).
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+  const [going, setGoing] = useState<string | null>(null);
   const { dispatch } = useAppState();
   const rideHistory = useCafeHistory();
   const [window, setWindow] = useState<TimeWindow>('1h30');
@@ -67,14 +75,19 @@ export default function CafeScreen() {
 
   const origin: LngLat = coord;
 
-  const openInPlanner = (current: CafeSuggestion) => {
+  const openInPlanner = async (current: CafeSuggestion) => {
+    setGoing(current.destination.id);
+    // A volta começa e acaba exatamente onde o motard está agora (posição GPS do momento),
+    // e não na vila mais próxima, que podia ficar a meia hora.
+    const fix = await refresh();
+    setGoing(null);
     markCafeRide(current.destination.id);
-    const start: Place = nearestPlace(origin, 30) ?? { id: 'aqui', name: 'Posição atual', region: '', country: 'PT', coord: origin };
+    const start: Place = herePlace(fix.coord);
     const dest: Place =
       'region' in current.destination
         ? current.destination
         : { id: current.destination.id, name: current.destination.name, region: '', country: current.destination.country, coord: current.destination.coord };
-    dispatch({ type: 'setWaypoints', places: [start, dest, start] });
+    dispatch({ type: 'setWaypoints', places: roundTripFromHere(start, dest), budgetMin: timeWindowRange[window].max });
     dispatch({ type: 'setPref', key: 'preferCurvy', value: roadType === 'curvas' });
     dispatch({ type: 'setPref', key: 'avoidMotorways', value: roadType !== 'rapido' });
     router.navigate('/planeador');
@@ -91,7 +104,7 @@ export default function CafeScreen() {
           { value: 'volta', label: 'Volta de X horas' },
         ]}
       />
-      {mode === 'volta' ? <LoopRidePanel here={coord} /> : (
+      {mode === 'volta' ? <LoopRidePanel here={coord} refreshHere={refresh} /> : (
       <>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -140,7 +153,9 @@ export default function CafeScreen() {
           options={ROADS.map((r) => ({ value: r, label: roadTypeLabel[r] }))}
         />
         <AppText variant="caption" color="textMuted">
-          Ida e volta a partir de {source === 'gps' ? 'onde estás' : 'Porto (demo, sem GPS)'}.
+          {source === 'gps'
+            ? 'Sai de onde estás e volta ao mesmo sítio. O tempo já conta a ida e o regresso.'
+            : 'Sem GPS: a usar o Porto como partida (demo). Liga a localização para a volta sair de onde estás.'}
         </AppText>
       </Card>
 
@@ -160,7 +175,7 @@ export default function CafeScreen() {
                     {countryFlags[s.destination.country]} {s.destination.name}
                   </AppText>
                   <AppText variant="caption" color="textSecondary">
-                    {formatDuration(s.roundTripMin / 2)} ida · {formatKm(s.roundTripKm)}
+                    ≈ {formatDuration(s.roundTripMin)} ida e volta · {formatKm(s.roundTripKm)}
                   </AppText>
                   <Tag filled icon="star" label={`${hl.score} · ${hl.label}`} color={colors.success} />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
@@ -170,7 +185,14 @@ export default function CafeScreen() {
                 </View>
               </View>
               <AppText color="textSecondary">{s.pitch}</AppText>
-              <GloveButton label="Ver rota / Ir" icon="arrow-forward" variant="outlineRoute" onPress={() => openInPlanner(s)} />
+              <GloveButton
+                label="Ver rota / Ir"
+                icon="arrow-forward"
+                variant="outlineRoute"
+                loading={going === s.destination.id}
+                disabled={going !== null}
+                onPress={() => openInPlanner(s)}
+              />
             </Card>
           );
         })
