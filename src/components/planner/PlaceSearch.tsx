@@ -133,7 +133,7 @@ export function PlaceSearch({ onPick, placeholder }: { onPick: (p: Place) => voi
       ) : null}
       {nothing ? (
         <AppText variant="caption" color="textMuted">
-          Nada encontrado. Experimenta juntar a localidade, por exemplo “Rua do Freixo, Porto”.
+          Nada encontrado. Experimenta juntar a localidade, por exemplo “Rua de Santa Catarina, Porto”.
         </AppText>
       ) : null}
     </View>

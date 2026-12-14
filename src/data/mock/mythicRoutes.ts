@@ -4,6 +4,7 @@ import { placeById as p } from './places';
 export const mythicRoutes: MythicRoute[] = [
   {
     id: 'n2',
+    theme: 'rotas',
     name: 'Estrada Nacional 2',
     tagline: 'De Chaves a Faro, 738 km pelo interior do país',
     countries: ['PT'],
@@ -17,6 +18,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'n222',
+    theme: 'curvas',
     name: 'N222 — Régua ao Pinhão',
     tagline: 'Muitas vezes apontada como uma das melhores estradas para conduzir',
     countries: ['PT'],
@@ -30,6 +32,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'rota-norte',
+    theme: 'montanha',
     name: 'Rota Norte — Minho e Gerês',
     tagline: 'Verde, granito e curvas sem fim',
     countries: ['PT'],
@@ -43,6 +46,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'estrela',
+    theme: 'montanha',
     name: 'Serra da Estrela (N339)',
     tagline: 'Até ao teto de Portugal continental',
     countries: ['PT'],
@@ -55,6 +59,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'n108',
+    theme: 'marginais',
     name: 'N108 — Marginal do Douro',
     tagline: 'Do Porto à Régua pela margem norte do rio, curva após curva',
     countries: ['PT'],
@@ -67,6 +72,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'n222-completa',
+    theme: 'marginais',
     name: 'N222 completa — Gaia a Foz Côa',
     tagline: 'Os 226 km inteiros da estrada do Douro, do Atlântico ao Côa',
     countries: ['PT'],
@@ -79,6 +85,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'sintra',
+    theme: 'curvas',
     name: 'Serra de Sintra',
     tagline: 'Mata encantada, Cabo da Roca e a estrada dos Capuchos',
     countries: ['PT'],
@@ -92,6 +99,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'n247',
+    theme: 'marginais',
     name: 'N247 — Costa de Cascais à Ericeira',
     tagline: 'O Atlântico sempre à esquerda, do Guincho às arribas da Ericeira',
     countries: ['PT'],
@@ -104,6 +112,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'estrela-n338',
+    theme: 'montanha',
     name: 'Serra da Estrela — Vale Glaciar (N338)',
     tagline: 'De Manteigas à Torre pelo vale do Zêzere',
     countries: ['PT'],
@@ -116,6 +125,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'geres',
+    theme: 'montanha',
     name: 'Gerês — Caniçada à Portela do Homem',
     tagline: 'Barragens, mata da Albergaria e a fronteira com a Galiza',
     countries: ['PT'],
@@ -128,6 +138,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'arrabida',
+    theme: 'miradouros',
     name: 'Serra da Arrábida',
     tagline: 'Estrada da serra sobre o mar, até ao Cabo Espichel',
     countries: ['PT'],
@@ -140,6 +151,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'caramulo',
+    theme: 'curvas',
     name: 'Serra do Caramulo (N230)',
     tagline: 'De Águeda ao Caramulo e descida até Tondela',
     countries: ['PT'],
@@ -152,6 +164,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'lousa',
+    theme: 'miradouros',
     name: 'Serra da Lousã',
     tagline: 'Aldeias do xisto e curvas pela serra até Castanheira de Pera e Góis',
     countries: ['PT'],
@@ -165,6 +178,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'picos',
+    theme: 'montanha',
     name: 'Picos da Europa',
     tagline: 'De Bragança às Astúrias pela montanha leonesa',
     countries: ['PT', 'ES'],
@@ -178,6 +192,7 @@ export const mythicRoutes: MythicRoute[] = [
   },
   {
     id: 'pirineus',
+    theme: 'montanha',
     name: 'Travessia dos Pirenéus',
     tagline: 'Jaca, Pourtalet e o País Basco francês',
     countries: ['ES', 'FR'],

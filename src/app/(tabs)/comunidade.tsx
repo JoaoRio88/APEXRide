@@ -5,20 +5,22 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
 import { AppText, Banner, ChipGroup, GloveButton, Screen, SectionHeader } from '@/components/ui';
-import { FreixoRouteCard } from '@/components/community/FreixoRouteCard';
-import { freixoRoutes, GALP_FREIXO } from '@/data/freixoRoutes';
+import { useMythicRoutes } from '@/api/mythicRoutes';
+import { ClassicRouteCard } from '@/components/community/ClassicRouteCard';
+import { MythicCard } from '@/components/explore/MythicCard';
+import { ClassicRoute, classicRoutes } from '@/data/classicRoutes';
 import { COUNTRY_NAMES, regionOf, ROUTE_THEMES } from '@/data/themes';
-import type { CountryCode, RouteTheme } from '@/domain/types';
+import type { CountryCode, MythicRoute, RouteTheme } from '@/domain/types';
 import { useRecording } from '@/state/useRecording';
 import { colors, radius, spacing, touch } from '@/theme';
 import { formatKm } from '@/utils/format';
 
 type ThemeFilter = 'todos' | RouteTheme;
 const PAGE = 6;
-const freixoRegion = regionOf(GALP_FREIXO.coord, 'PT');
 
 export default function ComunidadeScreen() {
   const { source, routes } = useCommunityRoutes();
+  const mythic = useMythicRoutes();
   const { recording } = useRecording();
   const [theme, setTheme] = useState<ThemeFilter>('todos');
   const [country, setCountry] = useState<'todos' | CountryCode>('todos');
@@ -34,30 +36,44 @@ export default function ComunidadeScreen() {
     () => (source === 'supabase' ? routes.filter((r) => !r.mine) : []).map((r) => ({ route: r, region: regionOf(r.coord, r.country) })),
     [routes, source],
   );
-  const freixo = useMemo(() => freixoRoutes.map((r) => ({ route: r, country: 'PT' as CountryCode, region: freixoRegion })), []);
+  // Rotas míticas e voltas clássicas: sempre visíveis, arrumadas pelo tema e pela região do início.
+  const featured = useMemo(
+    () => [
+      ...mythic.map((r) => ({
+        key: `m-${r.id}`,
+        theme: r.theme ?? ('rotas' as RouteTheme),
+        country: r.stops[0].country,
+        region: regionOf(r.stops[0].coord, r.stops[0].country),
+        mythic: r as MythicRoute | undefined,
+        classic: undefined as ClassicRoute | undefined,
+      })),
+      ...classicRoutes.map((r) => ({ key: `c-${r.id}`, theme: r.theme, country: 'PT' as CountryCode, region: regionOf(r.stops[0].coord, 'PT'), mythic: undefined, classic: r })),
+    ],
+    [mythic],
+  );
 
   const inPlace = (c: CountryCode, reg: string) => (country === 'todos' || c === country) && (region === 'todas' || reg === region);
   const countFor = (t: ThemeFilter) =>
     others.filter((o) => (t === 'todos' || o.route.theme === t) && inPlace(o.route.country, o.region)).length +
-    freixo.filter((f) => (t === 'todos' || f.route.theme === t) && inPlace(f.country, f.region)).length;
+    featured.filter((f) => (t === 'todos' || f.theme === t) && inPlace(f.country, f.region)).length;
 
   const countries = useMemo(
-    () => [...new Set<CountryCode>([...others.map((o) => o.route.country), ...freixo.map((f) => f.country)])],
-    [others, freixo],
+    () => [...new Set<CountryCode>([...others.map((o) => o.route.country), ...featured.map((f) => f.country)])],
+    [others, featured],
   );
   const regions = useMemo(
     () =>
       [
         ...new Set([
           ...others.filter((o) => country === 'todos' || o.route.country === country).map((o) => o.region),
-          ...freixo.filter((f) => country === 'todos' || f.country === country).map((f) => f.region),
+          ...featured.filter((f) => country === 'todos' || f.country === country).map((f) => f.region),
         ]),
       ].sort((a, b) => a.localeCompare(b, 'pt')),
-    [others, freixo, country],
+    [others, featured, country],
   );
 
   const list = others.filter((o) => (theme === 'todos' || o.route.theme === theme) && inPlace(o.route.country, o.region));
-  const freixoList = freixo.filter((f) => (theme === 'todos' || f.route.theme === theme) && inPlace(f.country, f.region));
+  const featuredList = featured.filter((f) => (theme === 'todos' || f.theme === theme) && inPlace(f.country, f.region));
 
   const pickTheme = (t: ThemeFilter) => {
     setTheme(t);
@@ -152,12 +168,12 @@ export default function ComunidadeScreen() {
         </Banner>
       ) : null}
 
-      {freixoList.length ? (
+      {featuredList.length ? (
         <>
-          <SectionHeader title="Voltas míticas a partir do Freixo" hint="Saída da Galp do Freixo (Porto). Toca para planear com o traçado real." />
-          {freixoList.map((f) => (
-            <FreixoRouteCard key={f.route.id} route={f.route} />
-          ))}
+          <SectionHeader title="Rotas míticas e voltas clássicas" hint="Partem de onde estás. Toca para ver a rota ou planear com o traçado real." />
+          {featuredList.map((f) =>
+            f.mythic ? <MythicCard key={f.key} route={f.mythic} /> : f.classic ? <ClassicRouteCard key={f.key} route={f.classic} /> : null,
+          )}
         </>
       ) : null}
     </Screen>
