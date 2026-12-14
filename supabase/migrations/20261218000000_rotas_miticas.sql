@@ -3,6 +3,24 @@
 -- Idempotente: cada rota/miradouro só é inserido se ainda não houver um com o mesmo nome.
 -- O traçado exato é calculado pelo motor de rotas (Valhalla) a partir das paragens.
 
+-- Segurança (RLS). As tabelas já têm RLS desde a migração inicial; repete-se aqui para o
+-- ficheiro poder ser corrido sozinho no SQL Editor sem o aviso do Supabase. Tudo idempotente.
+--  * leitura das etapas: a mesma regra das rotas (públicas, curadas ou do próprio autor);
+--  * escrita: só nas etapas das rotas do próprio autor. As rotas curadas não têm autor,
+--    por isso só o admin (SQL Editor / service role) as consegue criar ou alterar.
+alter table routes enable row level security;
+alter table route_stages enable row level security;
+alter table pois enable row level security;
+
+drop policy if exists "ver etapas" on route_stages;
+create policy "ver etapas" on route_stages for select
+  using (exists (select 1 from routes r where r.id = route_id
+                 and (r.visibility = 'publica' or r.source = 'curada' or r.author_id = auth.uid())));
+drop policy if exists "gerir etapas próprias" on route_stages;
+create policy "gerir etapas próprias" on route_stages for all
+  using (exists (select 1 from routes r where r.id = route_id and r.author_id = auth.uid()))
+  with check (exists (select 1 from routes r where r.id = route_id and r.author_id = auth.uid()));
+
 with r as (
   insert into routes (title, tagline, source, visibility, is_mythic, badge_id, difficulty, surface, distance_km,
                       suggested_days, avoid_motorways, avoid_tolls, prefer_curvy, highlights, published_at, geom)
