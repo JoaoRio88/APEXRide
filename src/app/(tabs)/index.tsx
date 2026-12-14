@@ -41,7 +41,7 @@ export default function ExplorarScreen() {
   );
 
   const { lines, points } = useMemo(() => {
-    const lines: MapLine[] = mythicRoutes.map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.route, width: 4 }));
+    const lines: MapLine[] = mythicRoutes.map((r) => ({ id: r.id, coords: mythicPlanned(r).geometry, color: colors.routeLine, width: 5 }));
     const points: MapPoint[] = [
       ...communityRoutes.map((c) => ({ id: c.id, coord: c.coord, color: colors.primary, size: 14 })),
       ...hazardPoints(hazards),

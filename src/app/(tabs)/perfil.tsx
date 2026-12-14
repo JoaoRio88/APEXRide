@@ -13,6 +13,7 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { CrashSettings } from '@/components/profile/CrashSettings';
+import { ThemeSettings } from '@/components/profile/ThemeSettings';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { AppText, Banner, Card, Collapsible, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
@@ -244,6 +245,9 @@ export default function PerfilScreen() {
       ) : null}
       <GloveButton label="Ver a caderneta de selos" icon="ribbon-outline" variant="secondary" onPress={() => router.push('/selos')} />
 
+      <SectionHeader title="Aspeto" hint="Tema escuro ou claro" />
+      <ThemeSettings />
+
       <SectionHeader title="Mapas offline" hint="Guardados no telemóvel para rodar sem rede" />
       <OfflineMapsCard />
 
@@ -347,7 +351,7 @@ function StatPill({ icon, value, label }: { icon: ComponentProps<typeof Ionicons
 const styles = StyleSheet.create({
   rider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatarRing: { width: 80, height: 80, borderRadius: 40, padding: 3, backgroundImage: gradients.primary, backgroundColor: colors.primary, boxShadow: shadows.glowPrimary },
-  avatar: { flex: 1, borderRadius: 40, overflow: 'hidden', backgroundColor: '#2A2E35', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.surface },
+  avatar: { flex: 1, borderRadius: 40, overflow: 'hidden', backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.surface },
   avatarText: { fontSize: 30, lineHeight: 34, fontWeight: '800', color: colors.text },
   rank: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   statsRow: { flexDirection: 'row', gap: spacing.sm },

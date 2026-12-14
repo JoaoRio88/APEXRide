@@ -1,6 +1,7 @@
-import type { LngLat, Place, PlannedRoute } from '../../domain/types';
-import { distanceToLineKm, haversineKm } from '../../utils/geo';
-import { ArrivalState, updateArrival } from '../safety/stageArrival';
+import type { LngLat, Maneuver, Place, PlannedRoute, RoadPreferences } from '../../domain/types';
+import { haversineKm } from '../../utils/geo';
+import { ARRIVAL_RADIUS_KM, ArrivalState, updateArrival } from '../safety/stageArrival';
+import { navigationInfo, OFF_ROUTE_KM, snapToLine } from './navigation';
 
 export type NoticeStatus = 'enviado' | 'pendente' | 'falhou' | 'desligado';
 
@@ -11,6 +12,7 @@ export type TripStage = {
   distanceKm: number;
   durationMin: number;
   geometry: LngLat[];
+  maneuvers?: Maneuver[];
 };
 
 export type ActiveTrip = {
@@ -27,6 +29,12 @@ export type ActiveTrip = {
   lastPosition?: LngLat;
   lastFixAt?: number;
   notify: boolean;
+  /** Preferências de estrada (para recalcular a rota se o motard sair dela). */
+  prefs?: RoadPreferences;
+  /** Último segmento do traçado onde a posição encaixou (navegação). */
+  navSeg?: number;
+  /** Quando a etapa atual foi recalculada pela última vez. */
+  reroutedAt?: number;
   notices: { stageIndex: number; status: NoticeStatus; at: number; message: string }[];
 };
 
@@ -47,6 +55,8 @@ export function createTrip(route: PlannedRoute, notify: boolean, now: number, id
     arrival: { enteredAt: null, notified: false },
     travelledKm: 0,
     notify,
+    prefs: route.preferences,
+    navSeg: 0,
     notices: [],
   };
 }
@@ -67,7 +77,14 @@ export function onPosition(trip: ActiveTrip, p: LngLat, now: number): { trip: Ac
   const events: TripEvent[] = [];
 
   const stage = next.stages[next.current];
-  const { state, fire } = updateArrival(next.arrival, p, stage.to, now);
+  // Avança o ponto de navegação só quando a posição está em cima do traçado.
+  const snap = snapToLine(p, stage.geometry, next.navSeg ?? 0);
+  if (snap.distKm <= OFF_ROUTE_KM * 2) next.navSeg = snap.segIndex;
+
+  // Numa volta circular a chegada é no ponto de partida: só conta depois de meio caminho.
+  const loop = haversineKm(stage.from.coord, stage.to.coord) <= ARRIVAL_RADIUS_KM * 2;
+  const halfway = (next.navSeg ?? 0) >= (stage.geometry.length - 1) / 2;
+  const { state, fire } = loop && !halfway ? { state: next.arrival, fire: false } : updateArrival(next.arrival, p, stage.to, now);
   next.arrival = state;
 
   if (fire) {
@@ -76,7 +93,7 @@ export function onPosition(trip: ActiveTrip, p: LngLat, now: number): { trip: Ac
       next = { ...next, status: 'concluida', finishedAt: now };
       events.push({ type: 'tripFinished' });
     } else {
-      next = { ...next, current: next.current + 1, arrival: { enteredAt: null, notified: false } };
+      next = { ...next, current: next.current + 1, navSeg: 0, arrival: { enteredAt: null, notified: false } };
     }
   }
   return { trip: next, events };
@@ -86,7 +103,23 @@ export function onPosition(trip: ActiveTrip, p: LngLat, now: number): { trip: Ac
 export function skipStage(trip: ActiveTrip, now: number): ActiveTrip {
   if (trip.status !== 'ativa') return trip;
   if (trip.current + 1 >= trip.stages.length) return { ...trip, status: 'concluida', finishedAt: now };
-  return { ...trip, current: trip.current + 1, arrival: { enteredAt: null, notified: false } };
+  return { ...trip, current: trip.current + 1, navSeg: 0, arrival: { enteredAt: null, notified: false } };
+}
+
+/** Troca o traçado da etapa atual por um novo, calculado a partir da posição (fora de rota). */
+export function replaceCurrentStage(
+  trip: ActiveTrip,
+  route: { geometry: LngLat[]; maneuvers?: Maneuver[]; distanceKm: number; durationMin: number },
+  from: Place,
+  now: number,
+): ActiveTrip {
+  if (trip.status !== 'ativa') return trip;
+  const stages = trip.stages.map((s, i) =>
+    i === trip.current
+      ? { ...s, from, geometry: route.geometry, maneuvers: route.maneuvers, distanceKm: route.distanceKm, durationMin: route.durationMin }
+      : s,
+  );
+  return { ...trip, stages, navSeg: 0, reroutedAt: now };
 }
 
 export function finishTrip(trip: ActiveTrip, now: number, cancelled = false): ActiveTrip {
@@ -97,19 +130,18 @@ export function finishTrip(trip: ActiveTrip, now: number, cancelled = false): Ac
 export function tripProgress(trip: ActiveTrip) {
   const stage = trip.stages[Math.min(trip.current, trip.stages.length - 1)];
   const pos = trip.lastPosition;
-  const straightToEnd = pos ? haversineKm(pos, stage.to.coord) : stage.distanceKm;
-  // Distância pela estrada estimada a partir da proporção da etapa.
-  const ratio = stage.distanceKm / Math.max(0.1, haversineKm(stage.from.coord, stage.to.coord));
-  const remainingKm = Math.min(stage.distanceKm, straightToEnd * Math.max(1, ratio));
+  const nav = pos ? navigationInfo(stage, pos, trip.navSeg ?? 0) : null;
+  // Distância pela estrada: ao longo do traçado a partir do ponto onde estamos.
+  const remainingKm = nav ? Math.min(stage.distanceKm, nav.remainingKm) : stage.distanceKm;
   const avgKmh = stage.durationMin > 0 ? (stage.distanceKm / stage.durationMin) * 60 : 60;
-  const offRouteKm = pos ? distanceToLineKm(pos, stage.geometry) : 0;
   const remainingStagesKm = trip.stages.slice(trip.current + 1).reduce((a, s) => a + s.distanceKm, 0);
   return {
     stage,
     remainingKm,
     remainingMin: (remainingKm / avgKmh) * 60,
     totalRemainingKm: remainingKm + remainingStagesKm,
-    offRoute: offRouteKm > 2,
+    offRoute: nav ? nav.offRoute : false,
     inArrivalZone: trip.arrival.enteredAt !== null,
+    nav,
   };
 }

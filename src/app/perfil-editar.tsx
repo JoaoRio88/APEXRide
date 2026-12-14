@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 64,
     overflow: 'hidden',
-    backgroundColor: '#2A2E35',
+    backgroundColor: colors.surfaceRaised,
     borderWidth: 3,
     borderColor: colors.background,
     alignItems: 'center',

@@ -22,7 +22,8 @@ export const hazardPoints = (hazards: Hazard[]): MapPoint[] =>
  * Painel de segurança durante a viagem ou a gravação: deteção de queda (com a
  * app aberta), último perigo avisado e o botão para avisar um perigo aqui.
  */
-export function RideSafetyPanel({ active }: { active: boolean }) {
+export function RideSafetyPanel({ active, variant = 'panel' }: { active: boolean; variant?: 'panel' | 'nav' }) {
+  const nav = variant === 'nav';
   useKeepAwake();
   const { watching } = useCrashWatch(active);
   const alert = useHazardAlert();
@@ -82,7 +83,15 @@ export function RideSafetyPanel({ active }: { active: boolean }) {
         </Card>
       ) : null}
 
-      <GloveButton label="Avisar perigo aqui" icon="warning" variant="warning" onPress={() => setPicking(true)} />
+      <GloveButton
+        label={nav ? 'Avisar perigo' : 'Avisar perigo aqui'}
+        icon="warning"
+        variant="warning"
+        size={nav ? 'hero' : 'glove'}
+        onPress={() => setPicking(true)}
+        accessibilityHint="Marca um perigo na tua posição para avisar os outros motards"
+      />
+      {nav ? null : (
       <View style={styles.row}>
         <MaterialCommunityIcons
           name={watching ? 'shield-check' : 'shield-off-outline'}
@@ -95,6 +104,7 @@ export function RideSafetyPanel({ active }: { active: boolean }) {
             : 'Deteção de queda desligada (podes ligá-la no Perfil).'}
         </AppText>
       </View>
+      )}
 
       <Modal visible={picking} animationType="slide" transparent onRequestClose={() => setPicking(false)}>
         <View style={styles.backdrop}>
@@ -131,7 +141,7 @@ export function RideSafetyPanel({ active }: { active: boolean }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,

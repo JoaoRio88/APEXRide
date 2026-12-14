@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { LngLat } from '@/domain/types';
-import { colors, radius } from '@/theme';
+import { colors, isLight, radius } from '@/theme';
 
 type Props = {
   coords: LngLat[];
@@ -74,7 +74,7 @@ export function RouteThumb({ coords, width, height, color = colors.primary, maxS
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: '#171A1F', borderRadius: radius.md, overflow: 'hidden' },
-  grid: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.05)' },
+  box: { backgroundColor: colors.placeholder, borderRadius: radius.md, overflow: 'hidden' },
+  grid: { position: 'absolute', backgroundColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.05)' },
   dot: { position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: colors.textSecondary, borderWidth: 2, borderColor: colors.background },
 });

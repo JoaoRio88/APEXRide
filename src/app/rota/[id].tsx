@@ -61,7 +61,7 @@ export default function MythicRouteScreen() {
       <AppText variant="h1">{route.name}</AppText>
       <AppText color="textSecondary">{route.tagline}</AppText>
       <ApexMap
-        lines={[{ id: route.id, coords: planned.geometry, color: colors.route }]}
+        lines={[{ id: route.id, coords: planned.geometry, color: colors.routeLine, width: 6 }]}
         points={route.stops.map((s, i) => ({ id: s.id, coord: s.coord, label: s.name, color: i === 0 ? colors.success : i === route.stops.length - 1 ? colors.primary : colors.route }))}
         fitTo={planned.geometry}
         height={280}
