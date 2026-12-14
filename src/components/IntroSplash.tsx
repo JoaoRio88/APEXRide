@@ -7,20 +7,23 @@ import { colors } from '@/theme';
 /** Fundo igual ao do ecrã de arranque nativo (splash-icon), para não haver salto. */
 const BG = '#13171A';
 const W = 168;
-const H = Math.round((W * 541) / 402);
-/** Linha onde o logótipo foi cortado em "pino" (cima) e "estrada" (baixo). */
-const CUT = Math.round(H * 0.47);
+const H = Math.round((W * 590) / 438);
+/** Distância de onde o capacete começa a cair (acima do lugar dele no pino). */
+const DROP = Math.round(H * 0.55);
 const native = Platform.OS !== 'web';
 
 /**
- * Animação de entrada: a estrada desenha-se de baixo para cima, o pino com a
- * capacete cai no lugar, um brilho laranja pulsa e aparece o nome. ~2,3 s; um toque salta.
+ * Animação de entrada: o logótipo sem o capacete (pino e estrada) desenha-se de
+ * baixo para cima, depois o capacete cai, encaixa no lugar dele dentro do pino,
+ * um brilho laranja pulsa e aparece o nome. ~2,4 s; um toque salta.
+ * As duas imagens (intro-base e intro-helmet) têm o mesmo enquadramento, por isso
+ * sobrepostas dão o logótipo completo.
  * Com "reduzir movimento" ativo mostra só o logótipo e desvanece.
  */
 export function IntroSplash() {
   const [done, setDone] = useState(false);
-  const road = useRef(new Animated.Value(0)).current; // 0 → 1: revela a estrada
-  const pin = useRef(new Animated.Value(0)).current; // 0 → 1: queda do pino
+  const road = useRef(new Animated.Value(0)).current; // 0 → 1: revela o logótipo sem capacete
+  const helmet = useRef(new Animated.Value(0)).current; // 0 → 1: queda do capacete
   const glow = useRef(new Animated.Value(0)).current; // 0 → 1: pulso
   const word = useRef(new Animated.Value(0)).current; // 0 → 1: nome
   const out = useRef(new Animated.Value(1)).current; // 1 → 0: sai
@@ -36,16 +39,17 @@ export function IntroSplash() {
           Animated.timing(v, { toValue, duration, easing, useNativeDriver: native });
         if (reduce) {
           road.setValue(1);
-          pin.setValue(1);
+          helmet.setValue(1);
           word.setValue(1);
           anim.current = Animated.sequence([Animated.delay(700), t(out, 0, 250)]);
         } else {
           anim.current = Animated.sequence([
             t(road, 1, 850, Easing.inOut(Easing.cubic)),
+            Animated.delay(120),
             Animated.parallel([
-              Animated.spring(pin, { toValue: 1, friction: 5, tension: 70, useNativeDriver: native }),
-              Animated.sequence([Animated.delay(180), t(glow, 1, 700)]),
-              Animated.sequence([Animated.delay(250), t(word, 1, 450)]),
+              Animated.spring(helmet, { toValue: 1, friction: 6, tension: 60, useNativeDriver: native }),
+              Animated.sequence([Animated.delay(260), t(glow, 1, 700)]),
+              Animated.sequence([Animated.delay(330), t(word, 1, 450)]),
             ]),
             Animated.delay(550),
             t(out, 0, 320, Easing.in(Easing.quad)),
@@ -57,7 +61,7 @@ export function IntroSplash() {
       cancelled = true;
       anim.current?.stop();
     };
-  }, [road, pin, glow, word, out]);
+  }, [road, helmet, glow, word, out]);
 
   const skip = () => {
     anim.current?.stop();
@@ -70,7 +74,7 @@ export function IntroSplash() {
     <Animated.View style={[styles.root, { opacity: out }]} accessibilityLabel="APEXRide" accessibilityRole="image">
       <Pressable style={styles.center} onPress={skip} accessibilityLabel="Saltar animação de entrada">
         <View style={{ width: W, height: H }}>
-          {/* brilho laranja que pulsa quando o pino assenta */}
+          {/* brilho laranja que pulsa quando o capacete encaixa */}
           <Animated.View
             pointerEvents="none"
             style={[
@@ -82,9 +86,9 @@ export function IntroSplash() {
             ]}
           />
 
-          {/* estrada: revelada por uma "cortina" que sobe */}
+          {/* pino e estrada, sem o capacete: revelados por uma "cortina" que sobe */}
           <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-            <Image source={require('../../assets/intro-road.png')} style={StyleSheet.absoluteFill} contentFit="contain" />
+            <Image source={require('../../assets/intro-base.png')} style={StyleSheet.absoluteFill} contentFit="contain" />
             <Animated.View
               pointerEvents="none"
               style={[
@@ -94,20 +98,23 @@ export function IntroSplash() {
             />
           </View>
 
-          {/* pino com o capacete: cai e ressalta */}
+          {/* capacete: cai de cima, ressalta e fica no lugar dele dentro do pino */}
           <Animated.View
+            pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
               {
-                opacity: pin.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+                // roda à volta do próprio capacete (não do centro da imagem)
+                transformOrigin: '52% 28%',
+                opacity: helmet.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
                 transform: [
-                  { translateY: pin.interpolate({ inputRange: [0, 1], outputRange: [-CUT * 0.9, 0] }) },
-                  { scale: pin.interpolate({ inputRange: [0, 1], outputRange: [1.15, 1] }) },
+                  { translateY: helmet.interpolate({ inputRange: [0, 1], outputRange: [-DROP, 0] }) },
+                  { rotate: helmet.interpolate({ inputRange: [0, 1], outputRange: ['-14deg', '0deg'] }) },
                 ],
               },
             ]}
           >
-            <Image source={require('../../assets/intro-pin.png')} style={StyleSheet.absoluteFill} contentFit="contain" />
+            <Image source={require('../../assets/intro-helmet.png')} style={StyleSheet.absoluteFill} contentFit="contain" />
           </Animated.View>
         </View>
 
