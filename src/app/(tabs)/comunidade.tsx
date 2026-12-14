@@ -17,6 +17,7 @@ import { formatKm } from '@/utils/format';
 
 type ThemeFilter = 'todos' | RouteTheme;
 const PAGE = 6;
+const LATEST = 4;
 
 export default function ComunidadeScreen() {
   const { source, routes } = useCommunityRoutes();
@@ -79,6 +80,11 @@ export default function ComunidadeScreen() {
   const featuredList = featured.filter((f) => (anyTheme === 'todos' || f.theme === anyTheme) && inPlace(f.country, f.region));
   // As listas só aparecem quando o motard escolhe um tema, um país ou uma região.
   const chosen = theme !== null || country !== 'todos' || region !== 'todas';
+  // Sem nada escolhido: só as voltas mais recentes da comunidade.
+  const latest = useMemo(
+    () => [...others].sort((a, b) => (b.route.publishedAt ?? '').localeCompare(a.route.publishedAt ?? '')).slice(0, LATEST),
+    [others],
+  );
 
   // Tocar outra vez no tema escolhido fecha a lista.
   const pickTheme = (t: ThemeFilter) => {
@@ -170,6 +176,15 @@ export default function ComunidadeScreen() {
           activeColor={colors.route}
           options={[{ value: 'todas', label: 'Todas as regiões' }, ...regions.map((r) => ({ value: r, label: r }))]}
         />
+      ) : null}
+
+      {!chosen && latest.length ? (
+        <>
+          <SectionHeader title="Voltas mais recentes" hint="As últimas partilhadas na comunidade. Escolhe um tema para ver mais." />
+          {latest.map((o) => (
+            <CommunityRouteCard key={o.route.id} route={o.route} />
+          ))}
+        </>
       ) : null}
 
       {chosen ? (
