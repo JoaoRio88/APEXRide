@@ -43,6 +43,7 @@ export const classicRoutes: ClassicRoute[] = [
       stop('alto-marao', 'Alto do Marão', 'Amarante', [-7.94, 41.262]),
       stop('vila-real', 'Vila Real', 'Vila Real', [-7.744, 41.301]),
     ],
+    photoFile: 'Serra do Marão, Portugal (Unsplash).jpg',
   },
   {
     id: 'classica-costa',
@@ -56,5 +57,6 @@ export const classicRoutes: ClassicRoute[] = [
       stop('viana', 'Viana do Castelo', 'Viana do Castelo', [-8.83, 41.693]),
       stop('santa-luzia', 'Santa Luzia', 'Viana do Castelo', [-8.835, 41.702]),
     ],
+    photoFile: 'Vista do Santuário de Santa Luzia em Viana do Castelo (36469067843).jpg',
   },
 ];

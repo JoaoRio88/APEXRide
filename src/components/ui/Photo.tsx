@@ -46,7 +46,7 @@ export function Photo({ photo, height, width = '100%', fallback, style, shade, c
           style={styles.credit}
           hitSlop={8}
         >
-          <AppText style={styles.creditText}>© {photo.credit}</AppText>
+          <AppText style={styles.creditText}>{photo.credit}</AppText>
         </Pressable>
       ) : null}
     </View>
