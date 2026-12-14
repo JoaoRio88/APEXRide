@@ -125,7 +125,6 @@ export function NavigationView({ trip, mode }: { trip: ActiveTrip; mode: Trackin
       size: i === trip.current ? 20 : 14,
     })),
     ...hazardPoints(hazards),
-    ...(pos ? [{ id: 'me', coord: pos, color: colors.primary, size: 24 }] : []),
   ];
 
   const topPad = insets.top + 150;
@@ -170,6 +169,7 @@ export function NavigationView({ trip, mode }: { trip: ActiveTrip; mode: Trackin
         points={points}
         fitTo={overview || !pos ? trip.stages.slice(trip.current).flatMap((s) => s.geometry) : [pos, p.stage.to.coord]}
         follow={follow}
+        me={pos ?? null}
         followPadding={{ top: topPad, bottom: bottomPad }}
         onUserPan={() => setFollowing(false)}
         overview={overview}

@@ -26,6 +26,11 @@ export type ApexMapProps = {
   follow?: { center: LngLat; bearing: number; zoom?: number } | null;
   /** Espaço ocupado por cima e por baixo (cartões da navegação), em pontos. */
   followPadding?: { top: number; bottom: number };
+  /**
+   * Posição atual do motard: ponto azul desenhado como marcador nativo, sempre
+   * por cima do mapa e das linhas (não depende das camadas do estilo).
+   */
+  me?: LngLat | null;
   /** Em navegação: mostra o resto da rota inteiro (enquadra `fitTo`). */
   overview?: boolean;
   /** O motard arrastou o mapa (deixa de seguir até carregar em "Recentrar"). */

@@ -1,4 +1,4 @@
-import { Camera, CameraRef, GeoJSONSource, Layer, Map, MapRef, TransformRequestManager } from '@maplibre/maplibre-react-native';
+import { Camera, CameraRef, GeoJSONSource, Layer, Map, MapRef, Marker, TransformRequestManager } from '@maplibre/maplibre-react-native';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, useScrollLock } from '@/components/ui';
@@ -30,6 +30,7 @@ export default function NativeMap({
   followPadding,
   onUserPan,
   overview,
+  me,
 }: NativeMapProps) {
   const navMode = follow !== undefined;
   // No Planeador o painel de baixo sobrepõe-se ~48px ao mapa: sobe as etiquetas.
@@ -194,6 +195,13 @@ export default function NativeMap({
             paint={{ 'text-color': colors.text, 'text-halo-color': colors.mapHalo, 'text-halo-width': 1.5 }}
           />
         </GeoJSONSource>
+        {me ? (
+          <Marker id="apex-me" lngLat={me} anchor="center">
+            <View style={styles.meHalo} accessibilityLabel="A tua posição">
+              <View style={styles.meDot} />
+            </View>
+          </Marker>
+        ) : null}
       </Map>
 
       {navMode ? null : (
@@ -257,4 +265,22 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success },
+  // Ponto azul da posição: núcleo forte com contorno branco e halo translúcido.
+  meHalo: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(59,155,255,0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#2D7FF9',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    boxShadow: '0px 2px 6px rgba(0,0,0,0.5)',
+  },
 });

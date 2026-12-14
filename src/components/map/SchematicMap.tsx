@@ -13,7 +13,8 @@ import { ApexMapProps, IBERIA } from './types';
  * Mapa esquemático em Views puras: usado no Expo Go e na web, onde o MapLibre nativo
  * não está disponível. Desenha rotas como pontos e aceita toques (convertidos para lon/lat).
  */
-export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onPressCoord, hint, bleed, badge }: ApexMapProps) {
+export function SchematicMap({ lines = [], points: given = [], fitTo, height = 260, onPressCoord, hint, bleed, badge, me }: ApexMapProps) {
+  const points = me ? [...given, { id: 'apex-me', coord: me, color: colors.routeLine, size: 18 }] : given;
   const [size, setSize] = useState({ w: 0, h: 0 });
   const all = fitTo && fitTo.length ? fitTo : [];
   let [w, s, e, n] = all.length ? boundsOf(all) : IBERIA;
