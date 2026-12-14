@@ -13,7 +13,6 @@ import { HeaderActions } from '@/components/HeaderActions';
 import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { CrashSettings } from '@/components/profile/CrashSettings';
-import { ThemeSettings } from '@/components/profile/ThemeSettings';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { AppText, Banner, Card, Collapsible, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
@@ -244,9 +243,6 @@ export default function PerfilScreen() {
         </View>
       ) : null}
       <GloveButton label="Ver a caderneta de selos" icon="ribbon-outline" variant="secondary" onPress={() => router.push('/selos')} />
-
-      <SectionHeader title="Aspeto" hint="Tema escuro ou claro" />
-      <ThemeSettings />
 
       <SectionHeader title="Mapas offline" hint="Guardados no telemóvel para rodar sem rede" />
       <OfflineMapsCard />
