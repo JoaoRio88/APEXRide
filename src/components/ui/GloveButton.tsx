@@ -23,9 +23,9 @@ const variantStyles: Record<Variant, { bg: string; fg: string; border?: string }
   primary: { bg: colors.primary, fg: colors.onPrimary },
   secondary: { bg: colors.surfaceRaised, fg: colors.text, border: colors.border },
   ghost: { bg: 'transparent', fg: colors.primary, border: colors.primary },
-  success: { bg: colors.success, fg: '#04140E' },
+  success: { bg: colors.success, fg: colors.onSuccess },
   warning: { bg: colors.warning, fg: colors.onWarning },
-  outlineRoute: { bg: colors.routeSoft, fg: '#5B9BFF', border: colors.route },
+  outlineRoute: { bg: colors.routeSoft, fg: colors.routeText, border: colors.route },
   danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
 };
 

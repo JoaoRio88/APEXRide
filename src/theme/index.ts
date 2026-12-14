@@ -1,4 +1,4 @@
-export { colors, palette } from './colors';
+export { colors, palette, themeMode, isLight } from './colors';
 export type { ColorToken } from './colors';
 export { spacing, radius, touch } from './spacing';
 export { typography } from './typography';

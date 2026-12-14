@@ -12,7 +12,7 @@ import { PrivacyGate } from '@/components/PrivacyGate';
 import { AuthGate } from '@/components/AuthGate';
 import { CrashAlert } from '@/components/CrashAlert';
 import { AuthLinkHandler } from '@/components/AuthLinkHandler';
-import { colors } from '@/theme';
+import { colors, isLight } from '@/theme';
 
 export default function RootLayout() {
   useEffect(() => listenNotificationTaps(), []);
@@ -20,7 +20,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <StatusBar style="light" />
+        <StatusBar style={isLight ? 'dark' : 'light'} />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.background },
@@ -40,7 +40,7 @@ export default function RootLayout() {
           <Stack.Screen name="privacidade" options={{ title: 'Privacidade' }} />
           <Stack.Screen name="selos" options={{ title: 'Caderneta de selos' }} />
           <Stack.Screen name="admin" options={{ title: 'Painel de administração' }} />
-          <Stack.Screen name="viagem" options={{ title: 'Viagem', gestureEnabled: false }} />
+          <Stack.Screen name="viagem" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack>
         <AuthLinkHandler />
         <AuthGate />

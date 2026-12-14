@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: radius.md,
-    backgroundColor: 'rgba(28,31,36,0.92)',
+    backgroundColor: colors.overlay,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',

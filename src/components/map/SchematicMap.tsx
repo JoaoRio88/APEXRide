@@ -3,7 +3,7 @@ import { GestureResponderEvent, LayoutChangeEvent, Pressable, StyleSheet, View }
 import { AppText } from '@/components/ui';
 import { countryRings } from '@/data/mock/countries';
 import type { LngLat } from '@/domain/types';
-import { colors, radius, spacing } from '@/theme';
+import { colors, isLight, radius, spacing } from '@/theme';
 import { boundsOf, densify } from '@/utils/geo';
 
 const densifyRing = (ring: LngLat[]) => ring.slice(1).flatMap((p, i) => densify(ring[i], p, 12).slice(1));
@@ -120,15 +120,17 @@ export function SchematicMap({ lines = [], points = [], fitTo, height = 260, onP
 
 const styles = StyleSheet.create({
   box: {
-    backgroundColor: '#0E1013',
-    backgroundImage: 'radial-gradient(circle at 50% 40%, #1A1E24 0%, #0E1013 75%)',
+    backgroundColor: isLight ? '#DDD8CF' : '#0E1013',
+    backgroundImage: isLight
+      ? 'radial-gradient(circle at 50% 40%, #E9E5DE 0%, #D8D2C8 75%)'
+      : 'radial-gradient(circle at 50% 40%, #1A1E24 0%, #0E1013 75%)',
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
   },
   border: { position: 'absolute', width: 2, height: 2, borderRadius: 1, backgroundColor: colors.textMuted },
-  label: { color: colors.text, marginTop: 2, maxWidth: 110, textShadowColor: '#000', textShadowRadius: 3 },
+  label: { color: colors.text, marginTop: 2, maxWidth: 110, textShadowColor: colors.mapHalo, textShadowRadius: 3 },
   bleed: { marginHorizontal: -spacing.lg, borderRadius: 0, borderLeftWidth: 0, borderRightWidth: 0 },
   offline: {
     position: 'absolute',
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: 'rgba(18,20,23,0.85)',
+    backgroundColor: colors.overlay,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
@@ -148,7 +150,7 @@ const styles = StyleSheet.create({
     left: spacing.sm,
     bottom: spacing.sm,
     right: 140,
-    backgroundColor: 'rgba(18,20,23,0.8)',
+    backgroundColor: colors.overlay,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,

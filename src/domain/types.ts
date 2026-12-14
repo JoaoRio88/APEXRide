@@ -38,6 +38,38 @@ export type Waypoint = {
   place: Place;
 };
 
+/** Tipo de manobra simplificado (para escolher o ícone e a frase). */
+export type ManeuverKind =
+  | 'partida'
+  | 'chegada'
+  | 'seguir'
+  | 'ligeira-direita'
+  | 'direita'
+  | 'apertada-direita'
+  | 'ligeira-esquerda'
+  | 'esquerda'
+  | 'apertada-esquerda'
+  | 'inversao'
+  | 'rotunda'
+  | 'saida-direita'
+  | 'saida-esquerda'
+  | 'juntar'
+  | 'ferry';
+
+/** Instrução de navegação curva a curva. */
+export type Maneuver = {
+  kind: ManeuverKind;
+  /** Frase pronta a mostrar (ex.: "Vire à direita para a N222."). */
+  instruction: string;
+  /** Índice do ponto da geometria da etapa onde a manobra começa. */
+  beginIndex: number;
+  /** Distância até à manobra seguinte, em km. */
+  lengthKm: number;
+  street?: string;
+  /** Saída da rotunda (1.ª, 2.ª…). */
+  exit?: number;
+};
+
 export type Stage = {
   index: number;
   from: Place;
@@ -45,6 +77,8 @@ export type Stage = {
   distanceKm: number;
   durationMin: number;
   geometry: LngLat[];
+  /** Instruções curva a curva (Valhalla). Na estimativa local só há partida e chegada. */
+  maneuvers?: Maneuver[];
 };
 
 export type BorderCrossing = {

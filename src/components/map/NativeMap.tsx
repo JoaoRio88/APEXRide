@@ -1,5 +1,5 @@
 import { Camera, CameraRef, GeoJSONSource, Layer, Map, MapRef, TransformRequestManager } from '@maplibre/maplibre-react-native';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, useScrollLock } from '@/components/ui';
 import type { LngLat } from '@/domain/types';
@@ -26,13 +26,54 @@ export default function NativeMap({
   fullscreen,
   onExpand,
   onClose,
+  follow,
+  followPadding,
+  onUserPan,
+  overview,
 }: NativeMapProps) {
+  const navMode = follow !== undefined;
   // No Planeador o painel de baixo sobrepõe-se ~48px ao mapa: sobe as etiquetas.
   const inset = bleed && !fullscreen ? spacing.xxxl + spacing.sm : 0;
   const bounds = fitTo && fitTo.length > 1 ? boundsOf(fitTo) : IBERIA;
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const lockScroll = useScrollLock();
+
+  // Navegação: a câmara acompanha a posição, com o motard na parte de baixo do ecrã.
+  const fLng = follow?.center[0];
+  const fLat = follow?.center[1];
+  const fBearing = follow?.bearing;
+  const fZoom = follow?.zoom ?? 16.5;
+  useEffect(() => {
+    if (fLng === undefined || fLat === undefined) return;
+    try {
+      cameraRef.current?.easeTo({
+        center: [fLng, fLat],
+        zoom: fZoom,
+        bearing: fBearing ?? 0,
+        pitch: 45,
+        padding: { top: followPadding?.top ?? 0, bottom: followPadding?.bottom ?? 0, left: 0, right: 0 },
+        duration: 900,
+      });
+    } catch {
+      // mapa ainda a carregar
+    }
+  }, [fLng, fLat, fBearing, fZoom, followPadding?.top, followPadding?.bottom]); // ao recentrar, `follow` volta a ter posição e o efeito corre
+
+  // Navegação: "ver a rota toda" enquadra o que falta percorrer, com o mapa a direito.
+  useEffect(() => {
+    if (!navMode || !overview) return;
+    try {
+      cameraRef.current?.fitBounds(bounds, {
+        padding: { top: (followPadding?.top ?? 0) + 24, bottom: (followPadding?.bottom ?? 0) + 24, left: 48, right: 48 },
+        bearing: 0,
+        pitch: 0,
+        duration: 700,
+      });
+    } catch {
+      // mapa ainda a carregar
+    }
+  }, [navMode, overview]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomBy = async (delta: number) => {
     try {
@@ -64,9 +105,10 @@ export default function NativeMap({
 
   return (
     <View
-      style={[fullscreen ? styles.full : bleed ? styles.bleed : styles.box, !fullscreen && { height }]}
+      style={[navMode || fullscreen ? styles.full : bleed ? styles.bleed : styles.box, !fullscreen && !navMode && { height }]}
       // Enquanto o dedo está no mapa, a lista não faz scroll (senão "rouba" o pinch e o arrastar).
       onTouchStart={() => lockScroll(true)}
+      onTouchMove={navMode ? () => onUserPan?.() : undefined}
       onTouchEnd={() => lockScroll(false)}
       onTouchCancel={() => lockScroll(false)}
     >
@@ -77,7 +119,7 @@ export default function NativeMap({
         attribution
         attributionPosition={{ bottom: inset + 8, left: 8 }}
         logo={false}
-        compass
+        compass={!navMode}
         dragPan
         touchZoom
         doubleTapZoom
@@ -88,7 +130,14 @@ export default function NativeMap({
           onPressCoord?.(lngLat);
         }}
       >
-        <Camera ref={cameraRef} initialViewState={{ bounds, padding: { top: 48, bottom: 48 + inset, left: 48, right: 72 } }} />
+        <Camera
+          ref={cameraRef}
+          initialViewState={
+            follow
+              ? { center: follow.center, zoom: fZoom, bearing: follow.bearing, pitch: 45 }
+              : { bounds, padding: { top: 48, bottom: 48 + inset, left: 48, right: 72 } }
+          }
+        />
         <GeoJSONSource id="apex-lines" data={lineFc}>
           {/* brilho por baixo da linha, como nas maquetes */}
           <Layer
@@ -101,7 +150,8 @@ export default function NativeMap({
             id="apex-lines-casing"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-            paint={{ 'line-color': '#000000', 'line-width': ['+', ['get', 'width'], 3], 'line-opacity': 0.6 }}
+            // Contorno contrastante (claro no tema escuro): o traçado nunca se confunde com as estradas.
+            paint={{ 'line-color': colors.routeCasing, 'line-width': ['+', ['get', 'width'], 4], 'line-opacity': 0.9 }}
           />
           <Layer
             id="apex-lines-main"
@@ -125,11 +175,12 @@ export default function NativeMap({
             id="apex-points-label"
             type="symbol"
             layout={{ 'text-field': ['get', 'label'], 'text-size': 14, 'text-offset': [0, 1.4], 'text-anchor': 'top' }}
-            paint={{ 'text-color': colors.text, 'text-halo-color': '#000000', 'text-halo-width': 1.5 }}
+            paint={{ 'text-color': colors.text, 'text-halo-color': colors.mapHalo, 'text-halo-width': 1.5 }}
           />
         </GeoJSONSource>
       </Map>
 
+      {navMode ? null : (
       <MapControls
         top={fullscreen ? spacing.xxxl + spacing.lg : spacing.sm}
         buttons={[
@@ -140,6 +191,7 @@ export default function NativeMap({
           ...(!fullscreen && expandable && onExpand ? [{ icon: 'expand' as const, label: 'Mapa em ecrã inteiro', onPress: onExpand }] : []),
         ]}
       />
+      )}
 
       {hint ? (
         <View pointerEvents="none" style={[styles.hint, fullscreen && { top: spacing.xxxl + spacing.lg }]}>
@@ -169,7 +221,7 @@ const styles = StyleSheet.create({
     left: spacing.sm,
     top: spacing.sm,
     maxWidth: '70%',
-    backgroundColor: 'rgba(18,20,23,0.85)',
+    backgroundColor: colors.overlay,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
@@ -181,7 +233,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: 'rgba(18,20,23,0.9)',
+    backgroundColor: colors.overlay,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,

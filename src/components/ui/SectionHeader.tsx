@@ -22,7 +22,7 @@ export function SectionHeader({ title, hint, action }: Props) {
           hitSlop={touch.hitSlop}
           style={{ minHeight: touch.min, justifyContent: 'center' }}
         >
-          <AppText variant="label" style={{ color: '#5B9BFF' }}>
+          <AppText variant="label" style={{ color: colors.routeText }}>
             {action.label}
           </AppText>
         </Pressable>

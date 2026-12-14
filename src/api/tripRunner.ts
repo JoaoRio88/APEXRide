@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LngLat, PlannedRoute } from '@/domain/types';
 import { arrivalMessage, TrustedContact } from '@/services/safety/stageArrival';
-import { ActiveTrip, createTrip, finishTrip, NoticeStatus, onPosition, skipStage, TripEvent } from '@/services/trip/tripEngine';
+import { ActiveTrip, createTrip, finishTrip, NoticeStatus, onPosition, replaceCurrentStage, skipStage, TripEvent } from '@/services/trip/tripEngine';
+import { planRoute } from '@/services/routing';
 import { notifyStageArrival } from '@/platform/notifications';
 import { closeRemoteTrip, createRemoteTrip, recordStageArrival } from './trips';
 
@@ -127,6 +128,42 @@ export function nextStage(): Promise<void> {
   return serial(async () => {
     const trip = await loadTrip();
     if (trip) await save(skipStage(trip, Date.now()));
+  });
+}
+
+/** Intervalo mínimo entre dois recálculos (o servidor público aceita 1 pedido/segundo). */
+export const REROUTE_EVERY_MS = 30_000;
+
+/**
+ * Fora da rota: recalcula a etapa atual a partir da posição até ao destino da
+ * etapa, com as mesmas preferências. Sem rede, fica o traçado antigo.
+ */
+export async function rerouteFrom(position: LngLat): Promise<boolean> {
+  const trip = await loadTrip();
+  if (!trip || trip.status !== 'ativa') return false;
+  if (trip.reroutedAt && Date.now() - trip.reroutedAt < REROUTE_EVERY_MS) return false;
+  const stage = trip.stages[trip.current];
+  const here = { id: 'aqui', name: 'A minha localização', region: stage.from.region, country: stage.from.country, coord: position };
+  // Marca já a tentativa, para não repetir enquanto o pedido está a correr.
+  await serial(async () => {
+    const t = await loadTrip();
+    if (t) await save({ ...t, reroutedAt: Date.now() });
+  });
+  const prefs = trip.prefs ?? { avoidMotorways: true, avoidTolls: true, preferCurvy: true };
+  let fresh;
+  try {
+    fresh = await planRoute([here, stage.to], prefs);
+  } catch (e) {
+    console.warn('[viagem] recálculo falhou', e);
+    return false;
+  }
+  // A estimativa local é uma linha aproximada: só vale a pena trocar por uma rota real.
+  if (fresh.engine !== 'valhalla' || !fresh.stages[0]) return false;
+  return serial(async () => {
+    const t = await loadTrip();
+    if (!t || t.status !== 'ativa' || t.current !== trip.current) return false;
+    await save(replaceCurrentStage(t, fresh.stages[0], here, Date.now()));
+    return true;
   });
 }
 

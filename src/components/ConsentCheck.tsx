@@ -23,7 +23,7 @@ export function ConsentCheck({ value, onChange, onReadPolicy }: { value: boolean
       </Pressable>
       <Pressable accessibilityRole="link" onPress={onReadPolicy ?? (() => router.push('/privacidade'))} style={styles.link} hitSlop={8}>
         <Ionicons name="document-text-outline" size={18} color="#5B9BFF" />
-        <AppText variant="label" style={{ color: '#5B9BFF' }}>
+        <AppText variant="label" style={{ color: colors.routeText }}>
           Ler a política de privacidade
         </AppText>
       </Pressable>

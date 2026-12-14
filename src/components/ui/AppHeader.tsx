@@ -3,6 +3,7 @@ import { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors, spacing } from '@/theme';
 import { AppText } from './AppText';
+import { ThemeToggle } from './ThemeToggle';
 
 type Props = {
   /** Linha pequena por baixo da marca (ex.: "Planeador de Rota · Mapas offline"). */
@@ -31,7 +32,10 @@ export function AppHeader({ subtitle, right }: Props) {
           </AppText>
         ) : null}
       </View>
-      {right ? <View style={styles.right}>{right}</View> : null}
+      <View style={styles.right}>
+        <ThemeToggle />
+        {right}
+      </View>
     </View>
   );
 }
@@ -49,5 +53,5 @@ const styles = StyleSheet.create({
   },
   logo: { width: 36, height: 48 },
   word: { fontSize: 28, lineHeight: 32, fontWeight: '800', color: colors.text, letterSpacing: -0.4 },
-  right: { flexDirection: 'row', gap: spacing.sm },
+  right: { flexDirection: 'row', alignItems: 'center' },
 });

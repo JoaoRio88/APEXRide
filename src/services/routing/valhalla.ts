@@ -1,4 +1,4 @@
-import type { LngLat, Place, PlannedRoute, RoadPreferences, Stage } from '../../domain/types';
+import type { LngLat, Maneuver, ManeuverKind, Place, PlannedRoute, RoadPreferences, Stage } from '../../domain/types';
 import { decodePolyline6 } from '../../utils/geo';
 import { detectBorderCrossings } from '../borders';
 import type { RoutingEngine } from './types';
@@ -27,14 +27,59 @@ export function buildValhallaRequest(points: Place[], prefs: RoadPreferences) {
     },
     units: 'kilometers' as const,
     language: 'pt-PT',
-    // Sem instruções de manobra por agora: resposta mais leve (a navegação curva-a-curva vem depois).
-    directions_type: 'none' as const,
+    // Instruções curva a curva em português para a navegação.
+    directions_type: 'instructions' as const,
   };
 }
 
 type Summary = { length: number; time: number; has_toll?: boolean; has_highway?: boolean };
-type ValhallaLeg = { shape: string; summary: Summary };
+export type ValhallaManeuver = {
+  type: number;
+  instruction: string;
+  length: number;
+  begin_shape_index: number;
+  street_names?: string[];
+  begin_street_names?: string[];
+  roundabout_exit_count?: number;
+};
+type ValhallaLeg = { shape: string; summary: Summary; maneuvers?: ValhallaManeuver[] };
 export type ValhallaResponse = { trip: { legs: ValhallaLeg[]; summary: Summary } };
+
+/**
+ * Tipos de manobra do Valhalla (api-reference, "maneuver types") reduzidos ao que
+ * o ecrã de navegação precisa para escolher o ícone.
+ */
+export function maneuverKind(type: number): ManeuverKind {
+  switch (type) {
+    case 1: case 2: case 3: return 'partida';
+    case 4: case 5: case 6: return 'chegada';
+    case 9: case 23: return 'ligeira-direita';
+    case 10: return 'direita';
+    case 11: return 'apertada-direita';
+    case 12: case 13: return 'inversao';
+    case 14: return 'apertada-esquerda';
+    case 15: return 'esquerda';
+    case 16: case 24: return 'ligeira-esquerda';
+    case 18: case 20: return 'saida-direita';
+    case 19: case 21: return 'saida-esquerda';
+    case 25: case 37: case 38: return 'juntar';
+    case 26: case 27: return 'rotunda';
+    case 28: case 29: return 'ferry';
+    default: return 'seguir';
+  }
+}
+
+export function parseManeuvers(list: ValhallaManeuver[] | undefined): Maneuver[] | undefined {
+  if (!list?.length) return undefined;
+  return list.map((m) => ({
+    kind: maneuverKind(m.type),
+    instruction: m.instruction,
+    beginIndex: m.begin_shape_index,
+    lengthKm: m.length,
+    street: (m.street_names ?? m.begin_street_names)?.[0],
+    exit: m.roundabout_exit_count,
+  }));
+}
 
 export function parseValhallaResponse(
   json: ValhallaResponse,
@@ -48,6 +93,7 @@ export function parseValhallaResponse(
     distanceKm: leg.summary.length,
     durationMin: leg.summary.time / 60,
     geometry: decodePolyline6(leg.shape),
+    maneuvers: parseManeuvers(leg.maneuvers),
   }));
   const geometry: LngLat[] = stages.flatMap((s, i) => (i === 0 ? s.geometry : s.geometry.slice(1)));
   const { countries, crossings } = detectBorderCrossings(stages);

@@ -18,11 +18,11 @@ import { routeToGpx } from '@/services/gpx';
 import { nearestPlace, poisAlongRoute } from '@/services/pois';
 import { planRoute } from '@/services/routing';
 import { shareGpx } from '@/platform/share';
-import { startTrip } from '@/api/tripRunner';
+import { endTrip, startTrip } from '@/api/tripRunner';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useAppState } from '@/state/AppState';
 import { usePlanDestination } from '@/state/usePlanDestination';
-import { colors, gradients, radius, spacing } from '@/theme';
+import { colors, gradients, isLight, radius, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
 export default function PlaneadorScreen() {
@@ -88,6 +88,25 @@ export default function PlaneadorScreen() {
 
   const begin = async () => {
     if (!route) return;
+    if (activeTrip?.status === 'ativa') {
+      Alert.alert('Já tens uma viagem em curso', 'Queres voltar a ela ou terminá-la e navegar por esta rota?', [
+        { text: 'Voltar à viagem', onPress: () => router.push('/viagem') },
+        {
+          text: 'Começar esta',
+          style: 'destructive',
+          onPress: async () => {
+            await endTrip(true);
+            await launch();
+          },
+        },
+      ]);
+      return;
+    }
+    await launch();
+  };
+
+  const launch = async () => {
+    if (!route) return;
     setStarting(true);
     try {
       await startTrip(route, state.contact, state.notifyPerStage);
@@ -117,7 +136,7 @@ export default function PlaneadorScreen() {
 
       <ApexMap
         points={points}
-        lines={route ? [{ id: 'route', coords: route.geometry, color: colors.route, width: 6 }] : []}
+        lines={route ? [{ id: 'route', coords: route.geometry, color: colors.routeLine, width: 7 }] : []}
         fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : undefined}
         onPressCoord={onMapPress}
         height={440}
@@ -153,6 +172,25 @@ export default function PlaneadorScreen() {
             </AppText>
           </View>
         )}
+
+        {route && waypoints.length > 1 ? (
+          <View style={{ gap: spacing.xs }}>
+            <GloveButton
+              label="Iniciar navegação"
+              icon="navigate"
+              size="hero"
+              variant="success"
+              loading={starting}
+              onPress={begin}
+              accessibilityHint="Abre a navegação em ecrã inteiro, curva a curva, a seguir a tua posição"
+            />
+            <AppText variant="caption" color="textSecondary" style={{ textAlign: 'center' }}>
+              {notifying
+                ? `Aviso de chegada automático para: ${state.contact?.name || 'o teu contacto'} (WhatsApp e app)`
+                : 'Sem aviso de chegada: ativa-o em "Etapas" mais abaixo'}
+            </AppText>
+          </View>
+        ) : null}
 
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label" color="textSecondary">
@@ -212,21 +250,6 @@ export default function PlaneadorScreen() {
                 </AppText>
               )
             ) : null}
-            <GloveButton
-              label={notifying ? 'Iniciar etapa e ativar aviso' : 'Iniciar etapa'}
-              icon="arrow-forward"
-              size="hero"
-              variant="success"
-              loading={starting}
-              disabled={activeTrip?.status === 'ativa'}
-              onPress={begin}
-              accessibilityHint="Segue as etapas por GPS e avisa o contacto à chegada"
-            />
-            <AppText variant="caption" color="textSecondary" style={{ textAlign: 'center' }}>
-              {notifying
-                ? `Aviso de chegada automático enviado para: ${state.contact?.name || 'o teu contacto'} (WhatsApp e app)`
-                : 'Sem aviso de chegada: ativa-o em "Etapas" mais abaixo'}
-            </AppText>
           </>
         ) : null}
       </View>
@@ -319,9 +342,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     backgroundColor: colors.surface,
     backgroundImage: gradients.sheet,
-    boxShadow: '0px -10px 30px rgba(0,0,0,0.45)',
+    boxShadow: isLight ? '0px -8px 24px rgba(60,50,35,0.18)' : '0px -10px 30px rgba(0,0,0,0.45)',
     borderTopWidth: 1,
     borderColor: colors.border,
   },
-  handle: { alignSelf: 'center', width: 48, height: 5, borderRadius: radius.pill, backgroundColor: '#3A3F48', marginBottom: spacing.xs },
+  handle: { alignSelf: 'center', width: 48, height: 5, borderRadius: radius.pill, backgroundColor: colors.handle, marginBottom: spacing.xs },
 });

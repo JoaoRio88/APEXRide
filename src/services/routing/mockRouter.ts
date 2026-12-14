@@ -33,13 +33,19 @@ export function buildMockRoute(points: Place[], prefs: RoadPreferences): Planned
     const straight = haversineKm(from.coord, to.coord);
     const distanceKm = straight * roadFactor;
     const waves = Math.max(1, Math.round(straight / 25));
+    const geometry = wigglyLine(from.coord, to.coord, amplitude, waves);
     stages.push({
       index: i - 1,
       from,
       to,
       distanceKm,
       durationMin: (distanceKm / speedKmh) * 60,
-      geometry: wigglyLine(from.coord, to.coord, amplitude, waves),
+      geometry,
+      // Sem motor de rotas não há curvas reais: só a direção geral e a chegada.
+      maneuvers: [
+        { kind: 'partida', instruction: `Siga em direção a ${to.name}.`, beginIndex: 0, lengthKm: distanceKm },
+        { kind: 'chegada', instruction: `Chegou a ${to.name}.`, beginIndex: geometry.length - 1, lengthKm: 0 },
+      ],
     });
   }
 

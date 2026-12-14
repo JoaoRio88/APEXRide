@@ -22,7 +22,7 @@ export function Photo({ photo, height, width = '100%', fallback, style, shade, c
   const [failed, setFailed] = useState(false);
   const show = photo && !failed;
   return (
-    <View style={[{ height, width, backgroundColor: '#171A1F', overflow: 'hidden' }, style]}>
+    <View style={[{ height, width, backgroundColor: colors.placeholder, overflow: 'hidden' }, style]}>
       {show ? (
         <Image
           source={{ uri: photo.uri }}

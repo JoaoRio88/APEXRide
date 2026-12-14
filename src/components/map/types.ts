@@ -18,6 +18,18 @@ export type ApexMapProps = {
   expandable?: boolean;
   /** Etiqueta no canto inferior direito (ex.: "Offline · Europa"). */
   badge?: string;
+  /**
+   * Modo navegação: o mapa ocupa o espaço todo, sem botões próprios, e a câmara
+   * segue esta posição (centrada, inclinada e rodada no sentido da marcha).
+   * Com `null` a câmara fica parada onde o motard a deixou.
+   */
+  follow?: { center: LngLat; bearing: number; zoom?: number } | null;
+  /** Espaço ocupado por cima e por baixo (cartões da navegação), em pontos. */
+  followPadding?: { top: number; bottom: number };
+  /** Em navegação: mostra o resto da rota inteiro (enquadra `fitTo`). */
+  overview?: boolean;
+  /** O motard arrastou o mapa (deixa de seguir até carregar em "Recentrar"). */
+  onUserPan?: () => void;
 };
 
 /** Props internas do mapa nativo. */
