@@ -6,10 +6,10 @@ import { BorderAlert } from '@/components/planner/BorderAlert';
 import { StageList } from '@/components/planner/StageList';
 import { AppText, GloveButton, Metric, Screen, SectionHeader } from '@/components/ui';
 import { useMythicRoutes } from '@/api/mythicRoutes';
-import { mythicPlanned } from '@/services/mythic';
+import { mythicPlanned, mythicStops } from '@/services/mythic';
 import { planRoute } from '@/services/routing';
 import type { PlannedRoute } from '@/domain/types';
-import { startFromHere } from '@/services/startFromHere';
+import { routeFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
 import { useCurrentLocation } from '@/state/useCurrentLocation';
 import { herePlace } from '@/state/usePlanDestination';
@@ -28,7 +28,7 @@ export default function MythicRouteScreen() {
   useEffect(() => {
     if (!route) return;
     let alive = true;
-    planRoute(route.stops, { avoidMotorways: true, avoidTolls: true, preferCurvy: true })
+    planRoute(mythicStops(route), { avoidMotorways: true, avoidTolls: true, preferCurvy: true })
       .then((r) => alive && r.engine === 'valhalla' && setReal(r))
       .catch(() => undefined);
     return () => {
@@ -43,14 +43,15 @@ export default function MythicRouteScreen() {
     );
   }
   const planned = real ?? mythicPlanned(route);
-  const approach = startFromHere(herePlace(coord), route.stops);
+  const approach = routeFromHere(herePlace(coord), route.stops, route.circular);
+  const entry = approach.stops[approach.added ? 1 : 0];
 
   // Junta a ligação desde onde o motard está até ao início do trajeto, e daí segue o trajeto.
   const go = async () => {
     setGoing(true);
     const fix = await refresh();
     setGoing(false);
-    dispatch({ type: 'setWaypoints', places: startFromHere(herePlace(fix.coord), route.stops).stops });
+    dispatch({ type: 'setWaypoints', places: routeFromHere(herePlace(fix.coord), route.stops, route.circular).stops });
     router.navigate('/planeador');
   };
 
@@ -79,11 +80,13 @@ export default function MythicRouteScreen() {
       <StageList route={planned} notify={state.notifyPerStage} />
       <AppText variant="caption" color="textSecondary">
         {approach.added
-          ? `Primeiro levamos-te de ${source === 'gps' ? 'onde estás' : 'Porto (demo, sem GPS)'} até ${route.stops[0].name} (≈ ${formatKm(approach.approachKm)}, ${formatDuration(approach.approachMin)}) e aí entras no trajeto.`
-          : `Já estás no início do trajeto, em ${route.stops[0].name}.`}
+          ? `Primeiro levamos-te de ${source === 'gps' ? 'onde estás' : 'Porto (demo, sem GPS)'} até ${entry.name} (≈ ${formatKm(approach.approachKm)}, ${formatDuration(approach.approachMin)}) e aí entras no trajeto.${route.circular ? ` Como é uma volta circular, entras no ponto mais perto de ti e terminas outra vez em ${entry.name}.` : ''}`
+          : route.circular
+            ? 'Já estás em cima da volta: começas aqui, dás a volta completa e terminas no mesmo sítio.'
+            : `Já estás no início do trajeto, em ${route.stops[0].name}.`}
       </AppText>
       <GloveButton
-        label={approach.added ? `Ir até ${route.stops[0].name} e fazer a rota` : 'Fazer a rota'}
+        label={approach.added ? `Ir até ${entry.name} e fazer a rota` : 'Fazer a rota'}
         icon="navigate"
         size="hero"
         loading={going}

@@ -87,6 +87,8 @@ export type MythicRoute = {
   stops: Place[];
   badgeId?: string;
   highlights: string[];
+  /** Volta circular: entra-se no ponto mais próximo e termina-se nesse mesmo ponto. */
+  circular?: boolean;
 };
 
 /** Tema de uma volta da comunidade. */

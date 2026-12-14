@@ -11,7 +11,7 @@ import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen, SectionH
 import { countryFlags } from '@/data/mock/countries';
 import { shareGpx } from '@/platform/share';
 import { trackToGpx } from '@/services/gpx';
-import { startFromHere, trackToStops } from '@/services/startFromHere';
+import { trackFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
 import { refreshPosition } from '@/state/useCurrentLocation';
 import { herePlace } from '@/state/usePlanDestination';
@@ -46,8 +46,8 @@ export default function VoltaScreen() {
     setGoing(true);
     const fix = await refreshPosition();
     setGoing(false);
-    const stops = trackToStops(route.geometry.length ? route.geometry : [route.coord], route.title, route.country);
-    dispatch({ type: 'setWaypoints', places: startFromHere(herePlace(fix.coord), stops).stops });
+    const track = route.geometry.length ? route.geometry : [route.coord];
+    dispatch({ type: 'setWaypoints', places: trackFromHere(herePlace(fix.coord), track, route.title, route.country).stops });
     router.navigate('/planeador');
   };
 
@@ -154,7 +154,7 @@ export default function VoltaScreen() {
 
       <GloveButton label="Fazer esta volta" icon="navigate" size="hero" loading={going} onPress={ride} />
       <AppText variant="caption" color="textSecondary">
-        Se não estiveres na partida, a primeira etapa leva-te de onde estás até lá.
+        Se não estiveres na partida, a primeira etapa leva-te de onde estás até lá. Se a volta for circular, entras no ponto mais perto de ti e terminas nele.
       </AppText>
       <GloveButton
         label="Exportar GPX"

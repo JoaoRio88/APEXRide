@@ -38,6 +38,7 @@ export const mythicRoutes: MythicRoute[] = [
     difficulty: 'média',
     surface: 'bom',
     stops: [p('braga'), p('ponte-lima'), p('arcos-valdevez'), p('geres'), p('montalegre'), p('chaves')],
+    circular: true,
     highlights: ['Miradouro da Pedra Bela', 'Barragens do Cávado', 'Planalto do Barroso'],
   },
   {

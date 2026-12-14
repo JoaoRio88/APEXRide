@@ -81,3 +81,55 @@ export function trackToStops(geometry: LngLat[], title: string, country: Place['
     coord: geometry[idx],
   }));
 }
+
+/** Distância entre o fim e o início abaixo da qual um traçado gravado é uma volta fechada. */
+export const CLOSED_TRACK_KM = 3;
+
+function nearestIndex(here: LngLat, points: LngLat[]): number {
+  let best = 0;
+  let bestD = Infinity;
+  points.forEach((p, i) => {
+    const d = haversineKm(here, p);
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
+/**
+ * Rota circular (ex.: Rota Norte): em vez de ir até ao "início" oficial, entra
+ * no ponto da volta mais próximo de onde o motard está, faz a volta completa e
+ * termina nesse mesmo ponto de entrada. Se a lista de paragens não fechar
+ * (última ≠ primeira), fecha-a com o regresso à primeira.
+ */
+export function loopFromHere(here: Place, stops: Place[]): Approach {
+  const closed = stops.length > 2 && haversineKm(stops[0].coord, stops[stops.length - 1].coord) <= AT_START_KM;
+  const cycle = closed ? stops.slice(0, -1) : stops;
+  if (cycle.length < 2) return startFromHere(here, stops);
+  const k = nearestIndex(here.coord, cycle.map((s) => s.coord));
+  const rotated = [...cycle.slice(k), ...cycle.slice(0, k), cycle[k]];
+  return startFromHere(here, rotated);
+}
+
+/** Paragens de uma rota pré-definida a partir de onde o motard está (circular ou não). */
+export function routeFromHere(here: Place, stops: Place[], circular = false): Approach {
+  return circular ? loopFromHere(here, stops) : startFromHere(here, stops);
+}
+
+/**
+ * Volta gravada a partir de onde o motard está. Se o traçado for fechado
+ * (acaba perto de onde começou), entra no ponto mais próximo e dá a volta
+ * completa até lá; senão vai até à partida e segue o traçado.
+ */
+export function trackFromHere(here: Place, geometry: LngLat[], title: string, country: Place['country']): Approach {
+  const closed = geometry.length > 3 && haversineKm(geometry[0], geometry[geometry.length - 1]) <= CLOSED_TRACK_KM;
+  let track = geometry;
+  if (closed) {
+    const ring = geometry.slice(0, -1);
+    const k = nearestIndex(here.coord, ring);
+    track = [...ring.slice(k), ...ring.slice(0, k), ring[k]];
+  }
+  return startFromHere(here, trackToStops(track, title, country));
+}
