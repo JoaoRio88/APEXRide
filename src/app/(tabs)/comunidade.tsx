@@ -17,15 +17,18 @@ import { formatKm } from '@/utils/format';
 
 type ThemeFilter = 'todos' | RouteTheme;
 const PAGE = 6;
+const LATEST = 4;
 
 export default function ComunidadeScreen() {
   const { source, routes } = useCommunityRoutes();
   const mythic = useMythicRoutes();
   const { recording } = useRecording();
-  const [theme, setTheme] = useState<ThemeFilter>('todos');
+  // Nada escolhido ao abrir: só os temas à vista; as listas aparecem depois de escolher.
+  const [theme, setTheme] = useState<ThemeFilter | null>(null);
   const [country, setCountry] = useState<'todos' | CountryCode>('todos');
   const [region, setRegion] = useState('todas');
   const [shown, setShown] = useState(PAGE);
+  const [shownFeatured, setShownFeatured] = useState(PAGE);
   const [allMine, setAllMine] = useState(false);
 
   const mine = routes.filter((r) => r.mine);
@@ -72,12 +75,27 @@ export default function ComunidadeScreen() {
     [others, featured, country],
   );
 
-  const list = others.filter((o) => (theme === 'todos' || o.route.theme === theme) && inPlace(o.route.country, o.region));
-  const featuredList = featured.filter((f) => (theme === 'todos' || f.theme === theme) && inPlace(f.country, f.region));
+  const anyTheme = theme ?? 'todos';
+  const list = others.filter((o) => (anyTheme === 'todos' || o.route.theme === anyTheme) && inPlace(o.route.country, o.region));
+  const featuredList = featured.filter((f) => (anyTheme === 'todos' || f.theme === anyTheme) && inPlace(f.country, f.region));
+  // As listas só aparecem quando o motard escolhe um tema, um país ou uma região.
+  const chosen = theme !== null || country !== 'todos' || region !== 'todas';
+  // Sem nada escolhido: só as voltas mais recentes da comunidade.
+  const latest = useMemo(
+    () => [...others].sort((a, b) => (b.route.publishedAt ?? '').localeCompare(a.route.publishedAt ?? '')).slice(0, LATEST),
+    [others],
+  );
 
+  // Tocar outra vez no tema escolhido fecha a lista.
   const pickTheme = (t: ThemeFilter) => {
-    setTheme(t);
+    setTheme(theme === t ? null : t);
     setShown(PAGE);
+    setShownFeatured(PAGE);
+  };
+  const clearFilters = () => {
+    setTheme(null);
+    setCountry('todos');
+    setRegion('todas');
   };
 
   return (
@@ -114,7 +132,11 @@ export default function ComunidadeScreen() {
         </>
       ) : null}
 
-      <SectionHeader title="Explorar por tema" hint="Escolhe um tema e filtra por país ou região" />
+      <SectionHeader
+        title="Explorar por tema"
+        hint="Escolhe um tema para ver as voltas; depois podes filtrar por país ou região"
+        action={chosen ? { label: 'Limpar', onPress: clearFilters } : undefined}
+      />
       <View style={styles.grid}>
         <ThemeTile icon="view-grid-outline" label="Todos" count={countFor('todos')} active={theme === 'todos'} onPress={() => pickTheme('todos')} />
         {ROUTE_THEMES.map((t) => (
@@ -137,6 +159,7 @@ export default function ComunidadeScreen() {
             setCountry(c);
             setRegion('todas');
             setShown(PAGE);
+            setShownFeatured(PAGE);
           }}
           options={[{ value: 'todos', label: 'Todos os países' }, ...countries.map((c) => ({ value: c, label: COUNTRY_NAMES[c] }))]}
         />
@@ -148,32 +171,54 @@ export default function ComunidadeScreen() {
           onChange={(r) => {
             setRegion(r);
             setShown(PAGE);
+            setShownFeatured(PAGE);
           }}
           activeColor={colors.route}
           options={[{ value: 'todas', label: 'Todas as regiões' }, ...regions.map((r) => ({ value: r, label: r }))]}
         />
       ) : null}
 
-      {list.slice(0, shown).map((o) => (
-        <CommunityRouteCard key={o.route.id} route={o.route} />
-      ))}
-      {list.length > shown ? (
-        <GloveButton label={`Mostrar mais (${list.length - shown})`} icon="chevron-down" variant="secondary" onPress={() => setShown(shown + PAGE)} />
-      ) : null}
-      {!list.length ? (
-        <Banner tone="info" title={others.length ? 'Nenhuma volta da comunidade com estes filtros' : 'Ainda não há voltas partilhadas'}>
-          <AppText color="textSecondary">
-            {others.length ? 'Experimenta outro tema ou região.' : 'Grava a tua próxima volta e sê o primeiro a partilhar.'}
-          </AppText>
-        </Banner>
+      {!chosen && latest.length ? (
+        <>
+          <SectionHeader title="Voltas mais recentes" hint="As últimas partilhadas na comunidade. Escolhe um tema para ver mais." />
+          {latest.map((o) => (
+            <CommunityRouteCard key={o.route.id} route={o.route} />
+          ))}
+        </>
       ) : null}
 
-      {featuredList.length ? (
+      {chosen ? (
         <>
-          <SectionHeader title="Rotas míticas e voltas clássicas" hint="Partem de onde estás. Toca para ver a rota ou planear com o traçado real." />
-          {featuredList.map((f) =>
-            f.mythic ? <MythicCard key={f.key} route={f.mythic} /> : f.classic ? <ClassicRouteCard key={f.key} route={f.classic} /> : null,
-          )}
+          {list.slice(0, shown).map((o) => (
+            <CommunityRouteCard key={o.route.id} route={o.route} />
+          ))}
+          {list.length > shown ? (
+            <GloveButton label={`Mostrar mais (${list.length - shown})`} icon="chevron-down" variant="secondary" onPress={() => setShown(shown + PAGE)} />
+          ) : null}
+          {!list.length ? (
+            <Banner tone="info" title={others.length ? 'Nenhuma volta da comunidade com estes filtros' : 'Ainda não há voltas partilhadas'}>
+              <AppText color="textSecondary">
+                {others.length ? 'Experimenta outro tema ou região.' : 'Grava a tua próxima volta e sê o primeiro a partilhar.'}
+              </AppText>
+            </Banner>
+          ) : null}
+
+          {featuredList.length ? (
+            <>
+              <SectionHeader title="Rotas míticas e voltas clássicas" hint="Partem de onde estás. Toca para ver a rota ou planear com o traçado real." />
+              {featuredList.slice(0, shownFeatured).map((f) =>
+                f.mythic ? <MythicCard key={f.key} route={f.mythic} /> : f.classic ? <ClassicRouteCard key={f.key} route={f.classic} /> : null,
+              )}
+              {featuredList.length > shownFeatured ? (
+                <GloveButton
+                  label={`Mostrar mais (${featuredList.length - shownFeatured})`}
+                  icon="chevron-down"
+                  variant="secondary"
+                  onPress={() => setShownFeatured(shownFeatured + PAGE)}
+                />
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : null}
     </Screen>
