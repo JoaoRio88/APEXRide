@@ -65,9 +65,7 @@ export default function PlaneadorScreen() {
   }));
   // A posição atual (ponto azul), só quando vem mesmo do GPS.
   const here = useCurrentLocation();
-  const herePoint: MapPoint[] =
-    here.source === 'gps' ? [{ id: 'aqui-agora', coord: here.coord, color: colors.routeLine, size: 18, label: waypoints.length ? undefined : 'Estás aqui' }] : [];
-  const points = [...townDots, ...waypointPoints, ...herePoint];
+  const points = [...townDots, ...waypointPoints];
   // Sem destino escolhido, o mapa abre à volta da posição (cerca de 20 km).
   const aroundHere: LngLat[] | undefined =
     here.source === 'gps'
@@ -165,6 +163,7 @@ export default function PlaneadorScreen() {
         points={points}
         lines={route ? [{ id: 'route', coords: route.geometry, color: colors.routeLine, width: 7 }] : []}
         fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : aroundHere}
+        me={here.source === 'gps' ? here.coord : null}
         onPressCoord={onMapPress}
         height={440}
         bleed
