@@ -1,10 +1,17 @@
+import { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { colors, spacing, touch } from '@/theme';
 import { AppText } from './AppText';
 
-type Props = { title: string; hint?: string; action?: { label: string; onPress: () => void } };
+type Props = {
+  title: string;
+  hint?: string;
+  action?: { label: string; onPress: () => void };
+  /** Elemento extra à direita (ex.: botão de filtro). */
+  right?: ReactNode;
+};
 
-export function SectionHeader({ title, hint, action }: Props) {
+export function SectionHeader({ title, hint, action, right }: Props) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, marginTop: spacing.sm }}>
       <View style={{ flex: 1, gap: spacing.xxs }}>
@@ -27,6 +34,7 @@ export function SectionHeader({ title, hint, action }: Props) {
           </AppText>
         </Pressable>
       ) : null}
+      {right}
     </View>
   );
 }

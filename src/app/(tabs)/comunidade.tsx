@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentProps, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
-import { AppText, Banner, ChipGroup, GloveButton, Screen, SectionHeader } from '@/components/ui';
+import { AppText, Banner, ChipGroup, GloveButton, IconButton, Screen, SectionHeader } from '@/components/ui';
 import { useMythicRoutes } from '@/api/mythicRoutes';
 import { ClassicRouteCard } from '@/components/community/ClassicRouteCard';
 import { MythicCard } from '@/components/explore/MythicCard';
@@ -30,6 +30,7 @@ export default function ComunidadeScreen() {
   const [shown, setShown] = useState(PAGE);
   const [shownFeatured, setShownFeatured] = useState(PAGE);
   const [allMine, setAllMine] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const mine = routes.filter((r) => r.mine);
   const pendingTotal = mine.reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
@@ -80,11 +81,14 @@ export default function ComunidadeScreen() {
   const featuredList = featured.filter((f) => (anyTheme === 'todos' || f.theme === anyTheme) && inPlace(f.country, f.region));
   // As listas só aparecem quando o motard escolhe um tema, um país ou uma região.
   const chosen = theme !== null || country !== 'todos' || region !== 'todas';
-  // Sem nada escolhido: só as voltas mais recentes da comunidade.
+  // Sem nada escolhido: as 4 voltas mais recentes da comunidade. Enquanto houver
+  // menos de 4, completa com rotas míticas de exemplo (só para ver).
   const latest = useMemo(
     () => [...others].sort((a, b) => (b.route.publishedAt ?? '').localeCompare(a.route.publishedAt ?? '')).slice(0, LATEST),
     [others],
   );
+  const examples = useMemo(() => featured.filter((f) => f.mythic).slice(0, LATEST - latest.length), [featured, latest.length]);
+  const placeFilter = [country !== 'todos' ? COUNTRY_NAMES[country] : null, region !== 'todas' ? region : null].filter(Boolean).join(' · ');
 
   // Tocar outra vez no tema escolhido fecha a lista.
   const pickTheme = (t: ThemeFilter) => {
@@ -134,8 +138,19 @@ export default function ComunidadeScreen() {
 
       <SectionHeader
         title="Explorar por tema"
-        hint="Escolhe um tema para ver as voltas; depois podes filtrar por país ou região"
+        hint={placeFilter ? `Filtro: ${placeFilter}` : 'Escolhe um tema para ver as voltas'}
         action={chosen ? { label: 'Limpar', onPress: clearFilters } : undefined}
+        right={
+          countries.length > 1 || regions.length > 1 ? (
+            <IconButton
+              icon={placeFilter ? 'funnel' : 'funnel-outline'}
+              label="Filtrar por país ou região"
+              framed
+              color={placeFilter ? colors.primary : colors.text}
+              onPress={() => setFilterOpen(true)}
+            />
+          ) : null
+        }
       />
       <View style={styles.grid}>
         <ThemeTile icon="view-grid-outline" label="Todos" count={countFor('todos')} active={theme === 'todos'} onPress={() => pickTheme('todos')} />
@@ -151,39 +166,69 @@ export default function ComunidadeScreen() {
         ))}
       </View>
 
-      {countries.length > 1 ? (
-        <ChipGroup<'todos' | CountryCode>
-          accessibilityLabel="Filtrar por país"
-          value={country}
-          onChange={(c) => {
-            setCountry(c);
-            setRegion('todas');
-            setShown(PAGE);
-            setShownFeatured(PAGE);
-          }}
-          options={[{ value: 'todos', label: 'Todos os países' }, ...countries.map((c) => ({ value: c, label: COUNTRY_NAMES[c] }))]}
-        />
-      ) : null}
-      {regions.length > 1 ? (
-        <ChipGroup<string>
-          accessibilityLabel="Filtrar por região"
-          value={region}
-          onChange={(r) => {
-            setRegion(r);
-            setShown(PAGE);
-            setShownFeatured(PAGE);
-          }}
-          activeColor={colors.route}
-          options={[{ value: 'todas', label: 'Todas as regiões' }, ...regions.map((r) => ({ value: r, label: r }))]}
-        />
-      ) : null}
+      <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setFilterOpen(false)} accessibilityLabel="Fechar filtros">
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <AppText variant="h3">Filtrar voltas</AppText>
+            <AppText variant="caption" color="textSecondary">
+              Os países e as regiões vão aparecendo à medida que a comunidade partilha voltas.
+            </AppText>
+            {countries.length > 1 ? (
+              <ChipGroup<'todos' | CountryCode>
+                accessibilityLabel="Filtrar por país"
+                value={country}
+                onChange={(c) => {
+                  setCountry(c);
+                  setRegion('todas');
+                  setShown(PAGE);
+                  setShownFeatured(PAGE);
+                }}
+                options={[{ value: 'todos', label: 'Todos os países' }, ...countries.map((c) => ({ value: c, label: COUNTRY_NAMES[c] }))]}
+              />
+            ) : null}
+            {regions.length > 1 ? (
+              <ChipGroup<string>
+                accessibilityLabel="Filtrar por região"
+                value={region}
+                onChange={(r) => {
+                  setRegion(r);
+                  setShown(PAGE);
+                  setShownFeatured(PAGE);
+                }}
+                activeColor={colors.route}
+                options={[{ value: 'todas', label: 'Todas as regiões' }, ...regions.map((r) => ({ value: r, label: r }))]}
+              />
+            ) : null}
+            <GloveButton label="Ver voltas" icon="checkmark" onPress={() => setFilterOpen(false)} />
+            {placeFilter ? (
+              <GloveButton
+                label="Limpar filtro"
+                icon="close"
+                variant="secondary"
+                onPress={() => {
+                  setCountry('todos');
+                  setRegion('todas');
+                }}
+              />
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
-      {!chosen && latest.length ? (
+      {!chosen && latest.length + examples.length ? (
         <>
-          <SectionHeader title="Voltas mais recentes" hint="As últimas partilhadas na comunidade. Escolhe um tema para ver mais." />
+          <SectionHeader
+            title="Voltas mais recentes"
+            hint={
+              latest.length
+                ? 'As últimas partilhadas na comunidade. Escolhe um tema para ver mais.'
+                : 'Ainda não há voltas partilhadas: ficam aqui algumas rotas míticas para veres.'
+            }
+          />
           {latest.map((o) => (
             <CommunityRouteCard key={o.route.id} route={o.route} />
           ))}
+          {examples.map((f) => (f.mythic ? <MythicCard key={f.key} route={f.mythic} /> : null))}
         </>
       ) : null}
 
@@ -253,6 +298,15 @@ function ThemeTile(props: { icon: string; label: string; count: number; active: 
 }
 
 const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+    gap: spacing.md,
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: {
     width: '48.5%',
