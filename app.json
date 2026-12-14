@@ -54,15 +54,19 @@
           "cameraPermission": "A APEXRide usa a câmara para tirares a foto de perfil e da tua mota.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#13171A"
+        }
       ]
     ],
     "scheme": "apexride",
     "backgroundColor": "#121417",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#13171A"
-    },
     "extra": {
       "eas": {
         "projectId": "353f9895-8234-4423-89a6-1e8ca41a22f0"
