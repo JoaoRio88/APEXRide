@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { RouteThumb } from '@/components/map/RouteThumb';
 import { AppText, Card, GloveButton, Photo, Tag } from '@/components/ui';
-import { FreixoRoute, GALP_FREIXO } from '@/data/freixoRoutes';
+import type { ClassicRoute } from '@/data/classicRoutes';
 import { commons } from '@/data/mock/media';
 import { startFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
@@ -11,16 +11,15 @@ import { herePlace } from '@/state/usePlanDestination';
 import { colors, spacing } from '@/theme';
 import { lineLengthKm, wigglyLine } from '@/utils/geo';
 
-/** Volta clássica com partida na Galp do Freixo: abre no Planear com as paragens. */
-export function FreixoRouteCard({ route }: { route: FreixoRoute }) {
+/** Volta clássica: abre no Planear a partir de onde o motard está. */
+export function ClassicRouteCard({ route }: { route: ClassicRoute }) {
   const { dispatch } = useAppState();
-  const pts = [GALP_FREIXO, ...route.stops];
+  const pts = route.stops;
   // Traçado ilustrativo para a miniatura; o real é calculado no Planear.
   const sketch = pts.slice(1).flatMap((p, i) => wigglyLine(pts[i].coord, p.coord, 0.02, 2));
   const approxKm = Math.round((lineLengthKm(pts.map((p) => p.coord)) * 1.3) / 5) * 5;
 
-  // Parte de onde o motard está: vai direto à primeira paragem (sem passar pelo Freixo,
-  // que é só o ponto de encontro habitual) e daí segue a volta.
+  // Parte de onde o motard está: junta a ligação até à primeira paragem e segue a volta.
   const plan = async () => {
     const fix = await refreshPosition();
     dispatch({ type: 'setWaypoints', places: startFromHere(herePlace(fix.coord), route.stops).stops });
@@ -46,7 +45,7 @@ export function FreixoRouteCard({ route }: { route: FreixoRoute }) {
       </View>
       <AppText variant="h3">{route.title}</AppText>
       <AppText variant="caption" color="textSecondary">
-        Encontro habitual: Galp do Freixo (Porto) · ≈ {approxKm} km · {route.roads} · no Planear parte de onde estás
+        ≈ {approxKm} km · {route.roads} · parte de onde estás
       </AppText>
       <AppText color="textSecondary">{route.pitch}</AppText>
       <View style={styles.tags}>

@@ -123,6 +123,8 @@ export type MythicRoute = {
   highlights: string[];
   /** Volta circular: entra-se no ponto mais próximo e termina-se nesse mesmo ponto. */
   circular?: boolean;
+  /** Tema em que aparece na Comunidade (por omissão, Passeios). */
+  theme?: RouteTheme;
 };
 
 /** Tema de uma volta da comunidade. */

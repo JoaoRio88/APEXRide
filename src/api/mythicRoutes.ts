@@ -43,6 +43,8 @@ function stopsOf(stages: StageJson[]): Place[] {
   return [mk(stages[0].start_name, stages[0].start_country, stages[0].start), ...stages.map((s) => mk(s.end_name, s.end_country, s.end))];
 }
 
+const localOf = (r: Row) => mockMythic.find((m) => m.id === r.id || slug(m.name) === slug(r.title));
+
 export async function fetchMythicRoutes(): Promise<MythicRoute[] | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.from('v_mythic_routes').select('*').order('title');
@@ -62,8 +64,9 @@ export async function fetchMythicRoutes(): Promise<MythicRoute[] | null> {
       stops: stopsOf(r.stages),
       badgeId: r.badge_id ?? undefined,
       highlights: r.highlights ?? [],
-      // Ainda sem coluna na base de dados: herda dos dados locais (mesmo id ou mesmo nome).
-      circular: mockMythic.some((m) => m.circular && (m.id === r.id || slug(m.name) === slug(r.title))),
+      // Ainda sem colunas na base de dados: herda dos dados locais (mesmo id ou mesmo nome).
+      circular: !!localOf(r)?.circular,
+      theme: localOf(r)?.theme,
     }))
     .filter((r) => r.stops.length >= 2);
 }
