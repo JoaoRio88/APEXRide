@@ -55,3 +55,29 @@ export function roundTripFromHere(here: Place, destination: Place): Place[] {
 export function movedFar(a: LngLat, b: LngLat, km = AT_START_KM): boolean {
   return haversineKm(a, b) > km;
 }
+
+/**
+ * Volta gravada (comunidade): transforma o traçado em paragens para o motor de
+ * rotas seguir o mesmo caminho. Escolhe pontos igualmente espaçados ao longo do
+ * traçado (partida, `inner` pontos de passagem e chegada).
+ */
+export function trackToStops(geometry: LngLat[], title: string, country: Place['country'], inner = 6): Place[] {
+  if (!geometry.length) return [];
+  const cum = [0];
+  for (let i = 1; i < geometry.length; i++) cum.push(cum[i - 1] + haversineKm(geometry[i - 1], geometry[i]));
+  const total = cum[cum.length - 1];
+  const picks: number[] = [0];
+  for (let k = 1; k <= inner; k++) {
+    const target = (total * k) / (inner + 1);
+    const idx = cum.findIndex((d) => d >= target);
+    if (idx > picks[picks.length - 1]) picks.push(idx);
+  }
+  if (geometry.length > 1 && picks[picks.length - 1] !== geometry.length - 1) picks.push(geometry.length - 1);
+  return picks.map((idx, n) => ({
+    id: `trk-${n}`,
+    name: n === 0 ? `Início: ${title}` : n === picks.length - 1 ? `Fim: ${title}` : `${title} (${n})`,
+    region: '',
+    country,
+    coord: geometry[idx],
+  }));
+}

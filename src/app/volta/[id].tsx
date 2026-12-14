@@ -11,6 +11,10 @@ import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen, SectionH
 import { countryFlags } from '@/data/mock/countries';
 import { shareGpx } from '@/platform/share';
 import { trackToGpx } from '@/services/gpx';
+import { startFromHere, trackToStops } from '@/services/startFromHere';
+import { useAppState } from '@/state/AppState';
+import { refreshPosition } from '@/state/useCurrentLocation';
+import { herePlace } from '@/state/usePlanDestination';
 import { colors, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
@@ -22,6 +26,8 @@ export default function VoltaScreen() {
   const route = routes.find((r) => r.id === id);
   const [mine, setMine] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [going, setGoing] = useState(false);
+  const { dispatch } = useAppState();
 
   useEffect(() => {
     if (route && session && !route.mine && source === 'supabase') myRating(route.id).then(setMine);
@@ -34,6 +40,16 @@ export default function VoltaScreen() {
       </Screen>
     );
   }
+
+  // Fazer esta volta: 1.ª etapa desde onde o motard está até à partida, e daí segue o traçado.
+  const ride = async () => {
+    setGoing(true);
+    const fix = await refreshPosition();
+    setGoing(false);
+    const stops = trackToStops(route.geometry.length ? route.geometry : [route.coord], route.title, route.country);
+    dispatch({ type: 'setWaypoints', places: startFromHere(herePlace(fix.coord), stops).stops });
+    router.navigate('/planeador');
+  };
 
   const rate = async (stars: number) => {
     if (!session) return;
@@ -136,6 +152,10 @@ export default function VoltaScreen() {
 
       {source === 'supabase' ? <QuestionsSection route={route} userId={session?.user.id ?? null} /> : null}
 
+      <GloveButton label="Fazer esta volta" icon="navigate" size="hero" loading={going} onPress={ride} />
+      <AppText variant="caption" color="textSecondary">
+        Se não estiveres na partida, a primeira etapa leva-te de onde estás até lá.
+      </AppText>
       <GloveButton
         label="Exportar GPX"
         icon="download"
