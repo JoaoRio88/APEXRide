@@ -12,13 +12,15 @@ type State = {
   route: PlannedRoute | null;
   contact: TrustedContact | null;
   notifyPerStage: boolean;
+  /** Tempo que o motard disse ter (ida e volta incluídas), quando a volta veio do "Tomar café". */
+  timeBudgetMin: number | null;
 };
 
 type Action =
   | { type: 'addWaypoint'; place: Place }
   | { type: 'removeWaypoint'; key: string }
   | { type: 'moveWaypoint'; key: string; dir: -1 | 1 }
-  | { type: 'setWaypoints'; places: Place[] }
+  | { type: 'setWaypoints'; places: Place[]; budgetMin?: number }
   | { type: 'clear' }
   | { type: 'setPref'; key: keyof RoadPreferences; value: boolean }
   | { type: 'setRoute'; route: PlannedRoute | null }
@@ -39,6 +41,7 @@ const initial: State = {
     consentGiven: false,
   },
   notifyPerStage: true,
+  timeBudgetMin: null,
 };
 
 function reducer(state: State, a: Action): State {
@@ -59,9 +62,9 @@ function reducer(state: State, a: Action): State {
       return { ...state, waypoints: next, route: null };
     }
     case 'setWaypoints':
-      return { ...state, waypoints: a.places.map(wp), route: null };
+      return { ...state, waypoints: a.places.map(wp), route: null, timeBudgetMin: a.budgetMin ?? null };
     case 'clear':
-      return { ...state, waypoints: [], route: null };
+      return { ...state, waypoints: [], route: null, timeBudgetMin: null };
     case 'setPref':
       return { ...state, prefs: { ...state.prefs, [a.key]: a.value }, route: null };
     case 'setRoute':

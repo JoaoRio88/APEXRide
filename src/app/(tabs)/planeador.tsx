@@ -10,7 +10,7 @@ import { RouteWeather } from '@/components/planner/RouteWeather';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
 import { WaypointList } from '@/components/planner/WaypointList';
-import { AppText, Card, ChipGroup, GloveButton, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
+import { AppText, Banner, Card, ChipGroup, GloveButton, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
 import { places } from '@/data/mock/places';
 import { poiCategoryLabel } from '@/data/mock/pois';
@@ -199,6 +199,19 @@ export default function PlaneadorScreen() {
         {route ? (
           <>
             <BorderAlert route={route} />
+            {state.timeBudgetMin ? (
+              route.durationMin > state.timeBudgetMin * 1.1 ? (
+                <Banner tone="warning" title={`Passa do tempo que tens (${formatDuration(state.timeBudgetMin)})`}>
+                  <AppText color="textSecondary">
+                    Esta volta, ida e regresso incluídos, demora cerca de {formatDuration(route.durationMin)}. Escolhe outra sugestão mais perto.
+                  </AppText>
+                </Banner>
+              ) : (
+                <AppText variant="caption" color="textSecondary">
+                  Cabe no tempo que tens: {formatDuration(route.durationMin)} de {formatDuration(state.timeBudgetMin)}, ida e regresso incluídos.
+                </AppText>
+              )
+            ) : null}
             <GloveButton
               label={notifying ? 'Iniciar etapa e ativar aviso' : 'Iniciar etapa'}
               icon="arrow-forward"
