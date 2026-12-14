@@ -60,6 +60,22 @@ export default function NativeMap({
     }
   }, [fLng, fLat, fBearing, fZoom, followPadding?.top, followPadding?.bottom]); // ao recentrar, `follow` volta a ter posição e o efeito corre
 
+  // Fora da navegação: quando o que há para mostrar muda (posição, rota calculada), reenquadra.
+  const boundsKey = bounds.map((n) => n.toFixed(4)).join(',');
+  const firstBounds = useRef(true);
+  useEffect(() => {
+    if (firstBounds.current) {
+      firstBounds.current = false;
+      return;
+    }
+    if (navMode) return;
+    try {
+      cameraRef.current?.fitBounds(bounds, { padding: { top: 48, bottom: 48 + inset, left: 48, right: 72 }, duration: 600 });
+    } catch {
+      // mapa ainda a carregar
+    }
+  }, [boundsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Navegação: "ver a rota toda" enquadra o que falta percorrer, com o mapa a direito.
   useEffect(() => {
     if (!navMode || !overview) return;

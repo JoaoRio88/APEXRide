@@ -24,6 +24,8 @@ import { endTrip, startTrip } from '@/api/tripRunner';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useAppState } from '@/state/AppState';
 import { usePlanDestination } from '@/state/usePlanDestination';
+import { useCurrentLocation } from '@/state/useCurrentLocation';
+import type { LngLat } from '@/domain/types';
 import { colors, gradients, isLight, radius, spacing } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
@@ -61,7 +63,19 @@ export default function PlaneadorScreen() {
     color: i === 0 ? colors.success : i === waypoints.length - 1 ? colors.primary : colors.route,
     size: 18,
   }));
-  const points = [...townDots, ...waypointPoints];
+  // A posição atual (ponto azul), só quando vem mesmo do GPS.
+  const here = useCurrentLocation();
+  const herePoint: MapPoint[] =
+    here.source === 'gps' ? [{ id: 'aqui-agora', coord: here.coord, color: colors.routeLine, size: 18, label: waypoints.length ? undefined : 'Estás aqui' }] : [];
+  const points = [...townDots, ...waypointPoints, ...herePoint];
+  // Sem destino escolhido, o mapa abre à volta da posição (cerca de 20 km).
+  const aroundHere: LngLat[] | undefined =
+    here.source === 'gps'
+      ? [
+          [here.coord[0] - 0.12, here.coord[1] - 0.09],
+          [here.coord[0] + 0.12, here.coord[1] + 0.09],
+        ]
+      : undefined;
 
   const notifying = state.notifyPerStage && !!state.contact?.consentGiven;
   const along = useMemo(() => (route ? poisAlongRoute(route.geometry, 12) : []), [route]);
@@ -150,7 +164,7 @@ export default function PlaneadorScreen() {
       <ApexMap
         points={points}
         lines={route ? [{ id: 'route', coords: route.geometry, color: colors.routeLine, width: 7 }] : []}
-        fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : undefined}
+        fitTo={route ? route.geometry : waypoints.length > 1 ? waypoints.map((w) => w.place.coord) : aroundHere}
         onPressCoord={onMapPress}
         height={440}
         bleed
@@ -215,19 +229,23 @@ export default function PlaneadorScreen() {
             onChange={(v) => {
               dispatch({ type: 'setPref', key: 'avoidMotorways', value: v === 'nacionais' });
               dispatch({ type: 'setPref', key: 'preferCurvy', value: v === 'nacionais' });
+              // Nas nacionais não há portagens a escolher: volta ao "sem portagens".
+              if (v === 'nacionais') dispatch({ type: 'setPref', key: 'avoidTolls', value: true });
             }}
             options={[
               { value: 'nacionais', label: 'Estradas nacionais' },
               { value: 'autoestradas', label: 'Autoestradas' },
             ]}
           />
-          {/* Sem portagens por defeito; só as aceita quem pedir. */}
-          <PillToggle
-            icon="cash-outline"
-            label="Com portagens"
-            value={!prefs.avoidTolls}
-            onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: !v })}
-          />
+          {/* Portagens só fazem sentido em autoestrada; sem portagens por defeito. */}
+          {prefs.avoidMotorways ? null : (
+            <PillToggle
+              icon="cash-outline"
+              label="Com portagens"
+              value={!prefs.avoidTolls}
+              onChange={(v) => dispatch({ type: 'setPref', key: 'avoidTolls', value: !v })}
+            />
+          )}
         </View>
 
         <WaypointList
