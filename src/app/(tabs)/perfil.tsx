@@ -14,6 +14,7 @@ import { AccountCard } from '@/components/profile/AccountCard';
 import { AppLinkCard } from '@/components/profile/AppLinkCard';
 import { CrashSettings } from '@/components/profile/CrashSettings';
 import { OfflineMapsCard } from '@/components/profile/OfflineMapsCard';
+import { TripWishesCard } from '@/components/profile/TripWishesCard';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { AppText, Banner, Card, Collapsible, GloveButton, HScroll, Photo, ProgressBar, Screen, SectionHeader, Tag } from '@/components/ui';
 import { bikePhoto } from '@/data/mock/media';
@@ -215,6 +216,9 @@ export default function PerfilScreen() {
           )}
         </View>
       </Card>
+
+      <SectionHeader title="Viagens que quero fazer" hint="Prepara com tempo: manutenção, equipamento pelo tempo e regras" />
+      <TripWishesCard />
 
       <SectionHeader
         title="Conquistas e selos"

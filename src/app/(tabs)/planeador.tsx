@@ -9,7 +9,7 @@ import { OfflineRouteCard } from '@/components/planner/OfflineRouteCard';
 import { RouteWeather } from '@/components/planner/RouteWeather';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
-import { TripBriefing } from '@/components/planner/TripBriefing';
+import { DepartureAlert } from '@/components/planner/DepartureAlert';
 import { WaypointList } from '@/components/planner/WaypointList';
 import { AppText, Banner, Card, ChipGroup, GloveButton, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
@@ -20,12 +20,13 @@ import { countryAt } from '@/services/borders';
 import { reversePhoton } from '@/services/geocoding/photon';
 import { poisAlongRoute } from '@/services/pois';
 import { planRoute } from '@/services/routing';
-import { bikeChecklist, isLongTrip } from '@/services/trip/longTrip';
+import { isLongTrip } from '@/services/trip/longTrip';
+import { findWish, saveTripWish, useTripWishes } from '@/api/tripWishes';
 import { shareGpx } from '@/platform/share';
 import { endTrip, startTrip } from '@/api/tripRunner';
 import { useActiveTrip } from '@/state/useActiveTrip';
 import { useAppState } from '@/state/AppState';
-import { usePlanDestination } from '@/state/usePlanDestination';
+import { HERE_ID, usePlanDestination } from '@/state/usePlanDestination';
 import { useCurrentLocation } from '@/state/useCurrentLocation';
 import type { LngLat } from '@/domain/types';
 import { colors, gradients, isLight, radius, spacing } from '@/theme';
@@ -40,9 +41,11 @@ export default function PlaneadorScreen() {
   const { trip: activeTrip } = useActiveTrip();
   const planTo = usePlanDestination();
   const [offlineSaved, setOfflineSaved] = useState(false);
-  // Verificação da mota nas viagens grandes (fica marcada enquanto se ajusta a rota).
-  const [bikeChecked, setBikeChecked] = useState<string[]>([]);
+  // Viagens grandes (250 km ou mais): alerta curto com o essencial antes de partir.
   const longTrip = !!route && isLongTrip(route);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const wishes = useTripWishes();
+  const wish = route ? findWish(wishes, waypoints.map((w) => w.place)) : undefined;
 
   // Etiqueta "Offline OK" no mapa quando o percurso já está guardado no telemóvel.
   useEffect(() => {
@@ -132,19 +135,9 @@ export default function PlaneadorScreen() {
       ]);
       return;
     }
-    if (longTrip && route) {
-      const missing = bikeChecklist(route).filter((c) => !bikeChecked.includes(c.id));
-      if (missing.length) {
-        Alert.alert(
-          'Viagem grande: a mota está pronta?',
-          `Falta confirmar: ${missing.map((c) => c.title.toLowerCase()).join(', ')}. Vê também o equipamento para o tempo previsto${route.countries.some((c) => c !== 'PT') ? ' e as regras dos países por onde vais passar' : ''}.`,
-          [
-            { text: 'Rever antes', style: 'cancel' },
-            { text: 'Partir mesmo assim', onPress: () => launch() },
-          ],
-        );
-        return;
-      }
+    if (longTrip) {
+      setAlertOpen(true);
+      return;
     }
     await launch();
   };
@@ -161,6 +154,8 @@ export default function PlaneadorScreen() {
       setStarting(false);
     }
   };
+
+  const routeTitle = `${waypoints[0]?.place.name ?? 'Origem'} → ${waypoints[waypoints.length - 1]?.place.name ?? 'Destino'}`;
 
   const exportGpx = async () => {
     if (!route) return;
@@ -285,15 +280,7 @@ export default function PlaneadorScreen() {
 
         {route ? (
           <>
-            {longTrip ? (
-              <TripBriefing
-                route={route}
-                checked={bikeChecked}
-                onToggle={(id) => setBikeChecked((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))}
-              />
-            ) : (
-              <BorderAlert route={route} />
-            )}
+            <BorderAlert route={route} />
             {state.timeBudgetMin ? (
               route.durationMin > state.timeBudgetMin * 1.1 ? (
                 <Banner tone="warning" title={`Passa do tempo que tens (${formatDuration(state.timeBudgetMin)})`}>
@@ -375,13 +362,34 @@ export default function PlaneadorScreen() {
           <SectionHeader title="Sem rede" hint="Guarda o mapa do percurso no telemóvel" />
           <OfflineRouteCard
             route={route}
-            routeName={`${waypoints[0]?.place.name ?? 'Origem'} → ${waypoints[waypoints.length - 1]?.place.name ?? 'Destino'}`}
+            routeName={routeTitle}
           />
 
+          <GloveButton
+            label={wish ? 'Nos desejos: preparar a viagem' : 'Guardar nos desejos'}
+            icon={wish ? 'heart' : 'heart-outline'}
+            variant="secondary"
+            onPress={() => {
+              const fromHere = waypoints[0]?.place.id === HERE_ID;
+              const title = fromHere ? `Viagem a ${waypoints[waypoints.length - 1].place.name}` : routeTitle;
+              const w = wish ?? saveTripWish(title, waypoints.map((x) => x.place), route);
+              router.push(`/desejo/${w.id}`);
+            }}
+            accessibilityHint="Guarda a viagem para a preparar com tempo: manutenção, equipamento pelo tempo e regras"
+          />
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
             <GloveButton label="Exportar GPX" icon="download" variant="secondary" onPress={exportGpx} style={{ flex: 1 }} />
             <GloveButton label="Limpar" icon="close" variant="ghost" onPress={() => dispatch({ type: 'clear' })} style={{ flex: 1 }} />
           </View>
+          <DepartureAlert
+            route={route}
+            visible={alertOpen}
+            onCancel={() => setAlertOpen(false)}
+            onGo={() => {
+              setAlertOpen(false);
+              launch();
+            }}
+          />
         </>
       ) : null}
     </Screen>
