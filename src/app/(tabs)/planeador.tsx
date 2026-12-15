@@ -9,6 +9,7 @@ import { OfflineRouteCard } from '@/components/planner/OfflineRouteCard';
 import { RouteWeather } from '@/components/planner/RouteWeather';
 import { PlaceSearch } from '@/components/planner/PlaceSearch';
 import { StageList } from '@/components/planner/StageList';
+import { TripBriefing } from '@/components/planner/TripBriefing';
 import { WaypointList } from '@/components/planner/WaypointList';
 import { AppText, Banner, Card, ChipGroup, GloveButton, PillToggle, Screen, SectionHeader, Tag, ToggleRow } from '@/components/ui';
 import { countryFlags } from '@/data/mock/countries';
@@ -19,6 +20,7 @@ import { countryAt } from '@/services/borders';
 import { reversePhoton } from '@/services/geocoding/photon';
 import { poisAlongRoute } from '@/services/pois';
 import { planRoute } from '@/services/routing';
+import { bikeChecklist, isLongTrip } from '@/services/trip/longTrip';
 import { shareGpx } from '@/platform/share';
 import { endTrip, startTrip } from '@/api/tripRunner';
 import { useActiveTrip } from '@/state/useActiveTrip';
@@ -38,6 +40,9 @@ export default function PlaneadorScreen() {
   const { trip: activeTrip } = useActiveTrip();
   const planTo = usePlanDestination();
   const [offlineSaved, setOfflineSaved] = useState(false);
+  // Verificação da mota nas viagens grandes (fica marcada enquanto se ajusta a rota).
+  const [bikeChecked, setBikeChecked] = useState<string[]>([]);
+  const longTrip = !!route && isLongTrip(route);
 
   // Etiqueta "Offline OK" no mapa quando o percurso já está guardado no telemóvel.
   useEffect(() => {
@@ -126,6 +131,20 @@ export default function PlaneadorScreen() {
         },
       ]);
       return;
+    }
+    if (longTrip && route) {
+      const missing = bikeChecklist(route).filter((c) => !bikeChecked.includes(c.id));
+      if (missing.length) {
+        Alert.alert(
+          'Viagem grande: a mota está pronta?',
+          `Falta confirmar: ${missing.map((c) => c.title.toLowerCase()).join(', ')}. Vê também o equipamento para o tempo previsto${route.countries.some((c) => c !== 'PT') ? ' e as regras dos países por onde vais passar' : ''}.`,
+          [
+            { text: 'Rever antes', style: 'cancel' },
+            { text: 'Partir mesmo assim', onPress: () => launch() },
+          ],
+        );
+        return;
+      }
     }
     await launch();
   };
@@ -266,7 +285,15 @@ export default function PlaneadorScreen() {
 
         {route ? (
           <>
-            <BorderAlert route={route} />
+            {longTrip ? (
+              <TripBriefing
+                route={route}
+                checked={bikeChecked}
+                onToggle={(id) => setBikeChecked((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))}
+              />
+            ) : (
+              <BorderAlert route={route} />
+            )}
             {state.timeBudgetMin ? (
               route.durationMin > state.timeBudgetMin * 1.1 ? (
                 <Banner tone="warning" title={`Passa do tempo que tens (${formatDuration(state.timeBudgetMin)})`}>
