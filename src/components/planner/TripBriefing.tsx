@@ -46,7 +46,7 @@ export function TripBriefing({ route, checked, onToggle }: Props) {
 
   return (
     <View style={{ gap: spacing.md }}>
-      <Banner tone="warning" title="Antes de partir · viagem grande">
+      <Banner tone="warning" title="Preparar a viagem">
         <AppText color="textSecondary">
           {formatKm(route.distanceKm)} e cerca de {formatDuration(route.durationMin)} de condução
           {days.length > 1 ? `, em ${days.length} dias (até ~6 h por dia)` : ''}. Verifica a mota, o equipamento para o tempo previsto

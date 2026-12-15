@@ -31,6 +31,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="rota/[id]" options={{ title: 'Rota mítica' }} />
+          <Stack.Screen name="desejo/[id]" options={{ title: 'Viagem que quero fazer' }} />
           <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
           <Stack.Screen name="gravar" options={{ title: 'Gravar volta', gestureEnabled: false }} />
           <Stack.Screen name="volta/[id]" options={{ title: 'Volta' }} />

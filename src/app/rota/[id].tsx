@@ -6,6 +6,7 @@ import { BorderAlert } from '@/components/planner/BorderAlert';
 import { StageList } from '@/components/planner/StageList';
 import { AppText, GloveButton, Metric, Screen, SectionHeader } from '@/components/ui';
 import { useMythicRoutes } from '@/api/mythicRoutes';
+import { findWish, saveTripWish, useTripWishes } from '@/api/tripWishes';
 import { mythicPlanned, mythicStops } from '@/services/mythic';
 import { planRoute } from '@/services/routing';
 import type { PlannedRoute } from '@/domain/types';
@@ -23,6 +24,7 @@ export default function MythicRouteScreen() {
   const [real, setReal] = useState<PlannedRoute | null>(null);
   const { coord, source, refresh } = useCurrentLocation();
   const [going, setGoing] = useState(false);
+  const wishes = useTripWishes();
 
   // Traçado real (Valhalla); até chegar, mostra a estimativa local.
   useEffect(() => {
@@ -43,6 +45,7 @@ export default function MythicRouteScreen() {
     );
   }
   const planned = real ?? mythicPlanned(route);
+  const wish = findWish(wishes, mythicStops(route));
   const approach = routeFromHere(herePlace(coord), route.stops, route.circular);
   const entry = approach.stops[approach.added ? 1 : 0];
 
@@ -91,6 +94,16 @@ export default function MythicRouteScreen() {
         size="hero"
         loading={going}
         onPress={go}
+      />
+      <GloveButton
+        label={wish ? 'Nos desejos: preparar a viagem' : 'Guardar nos desejos'}
+        icon={wish ? 'heart' : 'heart-outline'}
+        variant="secondary"
+        onPress={() => {
+          const w = wish ?? saveTripWish(route.name, mythicStops(route), planned);
+          router.push(`/desejo/${w.id}`);
+        }}
+        accessibilityHint="Guarda a rota para a preparar com tempo: manutenção, equipamento pelo tempo e regras"
       />
     </Screen>
   );
