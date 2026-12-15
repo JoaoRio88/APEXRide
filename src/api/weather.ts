@@ -7,6 +7,7 @@ import {
   type PointWeather,
   weatherPoints,
 } from '@/services/weather/gearAdvice';
+import { type DayWeatherPoint, type TripDay, tripWeatherPoints } from '@/services/trip/longTrip';
 import { supabase } from './supabase';
 
 type Forecast = { hours: HourForecast[]; cached?: boolean; stale?: boolean };
@@ -75,6 +76,58 @@ export function useRouteWeather(route: PlannedRoute | null, departure: number): 
   }, [route, departure]);
 
   return route ? state : { status: 'a-carregar' };
+}
+
+export type TripWeather =
+  | { status: 'a-carregar' }
+  | { status: 'indisponivel'; reason: string }
+  | { status: 'fora-de-alcance' }
+  | { status: 'ok'; points: (PointWeather & DayWeatherPoint)[] };
+
+/**
+ * Tempo previsto para cada dia de uma viagem grande. `days` deve vir de um
+ * useMemo, para não voltar a pedir a cada render.
+ */
+export function useTripWeather(days: TripDay[] | null, departure: number): TripWeather {
+  const [state, setState] = useState<TripWeather>({ status: 'a-carregar' });
+
+  useEffect(() => {
+    if (!days) return;
+    if (!supabase) {
+      setState({ status: 'indisponivel', reason: 'Sem ligação ao servidor.' });
+      return;
+    }
+    const pts = tripWeatherPoints(days, departure);
+    if (pts.length && pts[0].eta - Date.now() > FORECAST_HORIZON_MS) {
+      setState({ status: 'fora-de-alcance' });
+      return;
+    }
+    let alive = true;
+    setState({ status: 'a-carregar' });
+    Promise.all(
+      pts.map(async (p) => {
+        // Os dias para lá do horizonte da previsão ficam "sem previsão".
+        if (p.eta - Date.now() > FORECAST_HORIZON_MS) return { ...p, hour: null };
+        const f = await fetchForecast(p.coord[1], p.coord[0]);
+        return { ...p, hour: f ? hourAt(f.hours, p.eta) : null };
+      }),
+    )
+      .then((points) => alive && setState({ status: 'ok', points }))
+      .catch((e) =>
+        alive &&
+        setState({
+          status: 'indisponivel',
+          reason: /weather_forecast|function|schema cache/i.test(String(e?.message ?? e))
+            ? 'A meteorologia ainda não está ativada no servidor.'
+            : 'Não foi possível obter a previsão.',
+        }),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [days, departure]);
+
+  return days ? state : { status: 'a-carregar' };
 }
 
 export type LocalWeather =
