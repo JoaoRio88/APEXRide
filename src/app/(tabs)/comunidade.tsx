@@ -1,8 +1,9 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { ComponentProps, useMemo, useState } from 'react';
+import { ComponentProps, useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useCommunityRoutes } from '@/api/communityRoutes';
+import { RiderSummary, searchRiders } from '@/api/riders';
 import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
 import { AppText, Banner, DropdownButton, DropdownList, GloveButton, IconButton, Screen, SectionHeader } from '@/components/ui';
 import { useMythicRoutes } from '@/api/mythicRoutes';
@@ -105,6 +106,31 @@ export default function ComunidadeScreen() {
   }, [others]);
   const q = fold(authorQuery.trim());
   const authorHits = q ? authors.filter((a) => fold(a.name).includes(q)).slice(0, 5) : [];
+  // Pesquisa no servidor: motards que ainda não aparecem nas voltas carregadas (abre o perfil deles).
+  const [remoteHits, setRemoteHits] = useState<RiderSummary[]>([]);
+  useEffect(() => {
+    if (source !== 'supabase' || q.length < 2 || author) {
+      setRemoteHits([]);
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(() => {
+      searchRiders(q)
+        .then((r) => alive && setRemoteHits(r))
+        .catch(() => alive && setRemoteHits([]));
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [q, source, author]);
+  const localNames = new Set(authorHits.map((h) => h.name));
+  const otherRiders = remoteHits.filter((r) => !localNames.has(r.username)).slice(0, 5);
+  const openProfile = (username: string) => {
+    setFilterOpen(false);
+    router.push({ pathname: '/motard/[username]', params: { username } });
+  };
+  const canSearchRiders = authors.length > 0 || source === 'supabase';
   const resetPages = () => {
     setShown(PAGE);
     setShownFeatured(PAGE);
@@ -165,7 +191,7 @@ export default function ComunidadeScreen() {
         hint={placeFilter ? `Filtro: ${placeFilter}` : 'Escolhe um tema para ver as voltas'}
         action={chosen ? { label: 'Limpar', onPress: clearFilters } : undefined}
         right={
-          countries.length > 1 || regions.length > 1 || authors.length ? (
+          countries.length > 1 || regions.length > 1 || canSearchRiders ? (
             <IconButton
               icon={placeFilter ? 'funnel' : 'funnel-outline'}
               label="Filtrar por país, região ou motard"
@@ -192,6 +218,15 @@ export default function ComunidadeScreen() {
           />
         ))}
       </View>
+      {author ? (
+        <GloveButton
+          label={`Perfil e mensagens de ${author}`}
+          icon="person-circle"
+          variant="secondary"
+          onPress={() => openProfile(author)}
+          accessibilityHint="Abre o perfil público deste motard"
+        />
+      ) : null}
 
       <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setFilterOpen(false)} accessibilityLabel="Fechar filtros">
@@ -199,7 +234,7 @@ export default function ComunidadeScreen() {
             <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
               <AppText variant="h3">Filtrar voltas</AppText>
 
-              {authors.length ? (
+              {canSearchRiders ? (
                 <>
                   <AppText variant="bodyStrong">Motard</AppText>
                   {author ? (
@@ -251,9 +286,30 @@ export default function ComunidadeScreen() {
                       options={authorHits.map((h) => ({ value: h.name, label: h.name, icon: 'account-circle-outline', meta: voltas(h.count) }))}
                     />
                   ) : null}
-                  {!author && q && !authorHits.length ? (
+                  {!author && otherRiders.length ? (
+                    <>
+                      <AppText variant="caption" color="textSecondary">
+                        Outros motards (abre o perfil)
+                      </AppText>
+                      <DropdownList<string>
+                        accessibilityLabel="Outros motards encontrados"
+                        value={null}
+                        onChange={openProfile}
+                        options={otherRiders.map((r) => ({
+                          value: r.username,
+                          label: r.displayName ? `${r.displayName} · @${r.username}` : `@${r.username}`,
+                          icon: 'account-arrow-right-outline',
+                          meta: voltas(r.publicRides),
+                        }))}
+                      />
+                    </>
+                  ) : null}
+                  {author ? (
+                    <GloveButton label={`Ver o perfil de ${author}`} icon="person-circle" variant="secondary" onPress={() => openProfile(author)} />
+                  ) : null}
+                  {!author && q && !authorHits.length && !otherRiders.length ? (
                     <AppText variant="caption" color="textSecondary">
-                      Nenhum motard com voltas partilhadas tem esse nome.
+                      Nenhum motard tem esse nome.
                     </AppText>
                   ) : null}
                 </>
