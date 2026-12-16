@@ -3,16 +3,23 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSession } from '@/api/auth';
 import { useCommunityRoutes } from '@/api/communityRoutes';
+import { useInbox, useMessageRealtime } from '@/api/messages';
 import { useMyProfile } from '@/api/profile';
 import { Image } from 'expo-image';
 import { AppText } from '@/components/ui';
 import { colors, touch } from '@/theme';
+import { badgeText } from '@/utils/messages';
 
-/** Sino (perguntas por moderar) e avatar, como no cabeçalho das maquetes. */
+/** Sino (mensagens por ler e perguntas por moderar) e avatar, como no cabeçalho das maquetes. */
 export function HeaderActions() {
   const { session } = useSession();
   const { routes } = useCommunityRoutes();
   const pending = routes.filter((r) => r.mine).reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
+  useMessageRealtime();
+  const { unread } = useInbox();
+  const total = pending + unread;
+  const badge = badgeText(total);
+  const label = [unread ? `${unread} mensagens por ler` : null, pending ? `${pending} perguntas por responder` : null].filter(Boolean).join(', ');
   const profile = useMyProfile(session?.user.id);
   const initial = (profile.displayName || session?.user.email || 'M').slice(0, 1).toUpperCase();
 
@@ -20,14 +27,14 @@ export function HeaderActions() {
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={pending ? `${pending} perguntas por responder` : 'Avisos'}
-        onPress={() => router.navigate('/comunidade')}
+        accessibilityLabel={label ? `Avisos: ${label}` : 'Avisos'}
+        onPress={() => router.push('/avisos')}
         style={styles.btn}
       >
         <Ionicons name="notifications-outline" size={28} color={colors.text} />
-        {pending ? (
+        {badge ? (
           <View style={styles.count}>
-            <AppText style={styles.countText}>{pending > 9 ? '9+' : pending}</AppText>
+            <AppText style={styles.countText}>{badge}</AppText>
           </View>
         ) : null}
       </Pressable>
