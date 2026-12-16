@@ -198,3 +198,21 @@ export async function deleteRoute(routeId: string): Promise<void> {
   if (error) throw error;
   await refreshCommunity();
 }
+
+/** Voltas públicas de um motard (para o perfil público). Sem servidor, usa os exemplos. */
+export async function fetchRoutesByAuthor(username: string): Promise<CommunityRoute[]> {
+  const fallback = mockCommunity.filter((r) => r.author.toLowerCase() === username.toLowerCase());
+  if (!supabase) return fallback;
+  const { data, error } = await supabase
+    .from('v_community_routes')
+    .select('*')
+    .eq('author', username)
+    .eq('visibility', 'publica')
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .limit(100);
+  if (error) {
+    console.warn('[comunidade] voltas do motard: a usar exemplos', error.message);
+    return fallback;
+  }
+  return ((data ?? []) as Row[]).map(fromRow);
+}

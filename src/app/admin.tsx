@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useAdminStats } from '@/api/stats';
 import { ReviewQueue } from '@/components/admin/ReviewQueue';
+import { RiderReports } from '@/components/admin/RiderReports';
 import { WeeklyBars } from '@/components/admin/WeeklyBars';
 import { AppText, Banner, Card, GloveButton, Metric, Screen } from '@/components/ui';
 import { colors, spacing } from '@/theme';
@@ -36,6 +37,8 @@ export default function AdminScreen() {
       <AppText color="textSecondary">Popularidade da APEXRide. Só totais: o painel não mostra quem é quem.</AppText>
 
       <ReviewQueue />
+
+      <RiderReports />
 
       <Card>
         <AppText variant="h3">Motards</AppText>

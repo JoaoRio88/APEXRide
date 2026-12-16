@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useSession } from '@/api/auth';
 import { deleteRoute, myRating, rateRoute, reportRoute, reviewStatusText, setRouteVisibility, useCommunityRoutes } from '@/api/communityRoutes';
 import { QuestionsSection } from '@/components/community/QuestionsSection';
@@ -127,10 +128,27 @@ export default function VoltaScreen() {
         <AppText variant="h1">
           {countryFlags[route.country]} {route.title}
         </AppText>
-        <AppText variant="label" color="textSecondary">
-          {route.mine ? 'Gravada por ti' : `Por @${route.author}`}
-          {route.publishedAt ? ` · ${new Date(route.publishedAt).toLocaleDateString('pt-PT')}` : ''}
-        </AppText>
+        {route.mine ? (
+          <AppText variant="label" color="textSecondary">
+            Gravada por ti
+            {route.publishedAt ? ` · ${new Date(route.publishedAt).toLocaleDateString('pt-PT')}` : ''}
+          </AppText>
+        ) : (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Ver o perfil de @${route.author}`}
+            accessibilityHint="Outras voltas e mensagens privadas"
+            onPress={() => router.push({ pathname: '/motard/[username]', params: { username: route.author } })}
+            style={({ pressed }) => [{ minHeight: touch.glove, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Ionicons name="person-circle" size={28} color={colors.primary} />
+            <AppText variant="label" color="textSecondary" style={{ flex: 1 }}>
+              Por <AppText variant="label" color="primary">@{route.author}</AppText>
+              {route.publishedAt ? ` · ${new Date(route.publishedAt).toLocaleDateString('pt-PT')}` : ''}
+            </AppText>
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </Pressable>
+        )}
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Metric value={formatKm(route.distanceKm)} label="distância" color={colors.route} />
