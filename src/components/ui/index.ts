@@ -15,4 +15,3 @@ export { PillToggle } from './PillToggle';
 export { ProgressBar } from './ProgressBar';
 export { Photo } from './Photo';
 export { Collapsible } from './Collapsible';
-export { DropdownButton, DropdownList } from './Dropdown';
