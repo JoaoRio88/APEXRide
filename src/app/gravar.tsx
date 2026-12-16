@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { useSession } from '@/api/auth';
 import { publishRecording } from '@/api/communityRoutes';
-import { beginRecording, clearRecording, finishRecording } from '@/api/recordingRunner';
+import { beginRecording, clearRecording, finishRecording, pauseRecording, resumeRecording } from '@/api/recordingRunner';
 import { ApexMap } from '@/components/map/ApexMap';
 import { SignInForm } from '@/components/profile/AccountCard';
 import { AppText, Banner, Card, ChipGroup, GloveButton, Metric, Screen } from '@/components/ui';
@@ -15,6 +15,7 @@ import { startTracking, stopTracking, type TrackingMode } from '@/platform/locat
 import { shareGpx } from '@/platform/share';
 import { trackToGpx } from '@/services/gpx';
 import { isShareable } from '@/services/recording/recorder';
+import { assessRecording, type RideQuality } from '@/services/recording/quality';
 import { useRecording } from '@/state/useRecording';
 import { colors, radius, spacing, touch, typography } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
@@ -41,6 +42,14 @@ export default function GravarScreen() {
   const lastFix = recording?.points.length ? recording.points[recording.points.length - 1].coord : null;
   const hazards = useHazards(recording?.status === 'a-gravar' ? lastFix : null);
   const [, tick] = useState(0);
+  // Só se avalia a volta depois de parar (é o que vai para o servidor).
+  const quality = useMemo(() => (recording?.status === 'parada' ? assessRecording(recording) : null), [recording]);
+  const communityAllowed = quality != null && quality.verdict !== 'so-perfil';
+
+  // Se a volta não pode ir para a comunidade, fica "Só eu".
+  useEffect(() => {
+    if (quality && !communityAllowed && visibility === 'publica') setVisibility('privada');
+  }, [quality, communityAllowed, visibility]);
 
   // Retoma o GPS se a app foi reaberta a meio de uma gravação.
   useEffect(() => {
@@ -58,6 +67,18 @@ export default function GravarScreen() {
 
   const start = async () => {
     await beginRecording();
+    setMode(await startTracking('gravacao'));
+  };
+
+  // Pausa (almoço, café): desliga o GPS para poupar bateria; ao retomar começa um troço novo.
+  const pause = async () => {
+    await pauseRecording();
+    await stopTracking('gravacao');
+    setMode(null);
+  };
+
+  const resume = async () => {
+    await resumeRecording();
     setMode(await startTracking('gravacao'));
   };
 
@@ -136,7 +157,28 @@ export default function GravarScreen() {
         {metrics}
         {map}
         <RideSafetyPanel active />
-        <GloveButton label="Parar gravação" icon="stop-circle" size="hero" variant="warning" onPress={stop} />
+        <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <GloveButton label="Pausar" icon="pause" size="hero" variant="secondary" onPress={pause} style={{ flex: 1 }} accessibilityHint="Desliga o GPS durante uma paragem longa, como o almoço" />
+          <GloveButton label="Parar" icon="stop-circle" size="hero" variant="warning" onPress={stop} style={{ flex: 1 }} />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (recording.status === 'pausada') {
+    const pausedFor = recording.pausedAt ? (Date.now() - recording.pausedAt) / 60000 : 0;
+    return (
+      <Screen title="Gravação em pausa" subtitle={`GPS desligado há ${formatDuration(pausedFor)} para poupar bateria`}>
+        {metrics}
+        {map}
+        <Banner tone="info" title="Bom descanso">
+          <AppText color="textSecondary">
+            Carrega em retomar quando voltares à estrada. O tempo em pausa não conta como tempo a rodar e o troço até ao primeiro ponto
+            depois de retomar não entra na distância.
+          </AppText>
+        </Banner>
+        <GloveButton label="Retomar gravação" icon="play" size="hero" variant="success" onPress={resume} />
+        <GloveButton label="Terminar a volta" icon="stop-circle" variant="warning" onPress={stop} />
       </Screen>
     );
   }
@@ -149,9 +191,17 @@ export default function GravarScreen() {
     }
     setSaving(true);
     try {
-      await publishRecording(session.user.id, recording, { title, description, surface, visibility, theme });
+      const res = await publishRecording(session.user.id, recording, { title, description, surface, visibility, theme }, quality!);
       await clearRecording();
-      Alert.alert(visibility === 'publica' ? 'Volta partilhada' : 'Volta guardada', 'Está em "As minhas voltas".');
+      if (res.visibility === 'publica') {
+        Alert.alert('Volta partilhada', 'Já aparece na comunidade como "por validar". Fica validada quando tiver boas avaliações.');
+      } else if (res.reviewStatus === 'em_revisao') {
+        Alert.alert('Volta guardada', 'Vai ser revista antes de aparecer na comunidade. Entretanto está em "As minhas voltas".');
+      } else if (visibility === 'publica') {
+        Alert.alert('Volta guardada só para ti', 'Não cumpre os mínimos para a comunidade. Está em "As minhas voltas".');
+      } else {
+        Alert.alert('Volta guardada', 'Está em "As minhas voltas".');
+      }
       router.back();
     } catch (e) {
       Alert.alert('Não foi possível guardar', e instanceof Error ? e.message : String(e));
@@ -222,14 +272,19 @@ export default function GravarScreen() {
           <AppText variant="label" color="textSecondary">
             Quem vê
           </AppText>
+          {quality ? <QualityCard quality={quality} /> : null}
           <ChipGroup<Visibility>
             accessibilityLabel="Quem vê"
             value={visibility}
             onChange={setVisibility}
-            options={[
-              { value: 'privada', label: 'Só eu' },
-              { value: 'publica', label: 'Comunidade' },
-            ]}
+            options={
+              communityAllowed
+                ? [
+                    { value: 'privada', label: 'Só eu' },
+                    { value: 'publica', label: quality?.verdict === 'revisao' ? 'Comunidade (após revisão)' : 'Comunidade' },
+                  ]
+                : [{ value: 'privada', label: 'Só eu' }]
+            }
           />
           <AppText variant="caption" color="textMuted">
             Os primeiros e últimos 500 m nunca são guardados, mesmo nas voltas só tuas.
@@ -246,7 +301,7 @@ export default function GravarScreen() {
       ) : null}
       {isShareable(recording) && session ? (
         <GloveButton
-          label={visibility === 'publica' ? 'Partilhar com a comunidade' : 'Guardar só para mim'}
+          label={visibility === 'publica' ? (quality?.verdict === 'revisao' ? 'Enviar para revisão' : 'Partilhar com a comunidade') : 'Guardar só para mim'}
           icon={visibility === 'publica' ? 'people' : 'lock-closed'}
           size="hero"
           loading={saving}
@@ -258,6 +313,28 @@ export default function GravarScreen() {
         <GloveButton label="Descartar" icon="trash" variant="ghost" onPress={discard} style={{ flex: 1 }} />
       </View>
     </Screen>
+  );
+}
+
+const verdictText: Record<RideQuality['verdict'], { tone: 'success' | 'info' | 'warning'; title: string; body: string }> = {
+  publica: { tone: 'success', title: 'Boa volta para a comunidade', body: 'Se a partilhares, aparece logo como "por validar" e fica validada com boas avaliações.' },
+  revisao: { tone: 'info', title: 'Volta razoável', body: 'Se a partilhares, é revista antes de aparecer na comunidade.' },
+  'so-perfil': { tone: 'warning', title: 'Fica só no teu perfil', body: 'Podes guardá-la para ti, mas não vai para a comunidade.' },
+};
+
+/** Nota de interesse e regras mínimas, para quem grava perceber porque fica (ou não) pública. */
+function QualityCard({ quality }: { quality: RideQuality }) {
+  const v = verdictText[quality.verdict];
+  const lines = quality.minimumsOk ? quality.notes : quality.problems;
+  return (
+    <Banner tone={v.tone} title={`${v.title} · interesse ${quality.score}/100`}>
+      <AppText color="textSecondary">{v.body}</AppText>
+      {lines.map((l) => (
+        <AppText key={l} variant="caption" color="textSecondary">
+          • {l}
+        </AppText>
+      ))}
+    </Banner>
   );
 }
 

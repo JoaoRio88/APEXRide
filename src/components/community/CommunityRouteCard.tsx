@@ -50,7 +50,11 @@ export function CommunityRouteCard({ route, demo }: { route: CommunityRoute; dem
             ) : null}
             <Tag label={themeLabel(route.theme)} color={colors.primary} />
             {route.surface ? <Tag label={`asfalto ${route.surface}`} color={surfaceColor[route.surface]} /> : null}
-            {route.mine && route.visibility === 'privada' ? <Tag label="privada" /> : null}
+            {route.visibility === 'publica' && route.reviewStatus === 'por_validar' ? <Tag icon="time" label="por validar" color={colors.warning} /> : null}
+            {route.mine && route.reviewStatus === 'em_revisao' ? <Tag icon="hourglass" label="em revisão" color={colors.warning} /> : null}
+            {route.mine && route.reviewStatus === 'denunciada' ? <Tag icon="flag" label="denunciada" color={colors.danger} /> : null}
+            {route.mine && route.reviewStatus === 'rejeitada' ? <Tag label="não aceite" color={colors.danger} /> : null}
+            {route.mine && route.visibility === 'privada' && (!route.reviewStatus || route.reviewStatus === 'por_validar' || route.reviewStatus === 'validada') ? <Tag label="privada" /> : null}
             {route.pendingQuestions ? (
               <Tag label={`${route.pendingQuestions} ${route.pendingQuestions === 1 ? 'pergunta nova' : 'perguntas novas'}`} color={colors.warning} />
             ) : route.questions ? (

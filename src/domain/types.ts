@@ -160,7 +160,22 @@ export type CommunityRoute = {
   /** Perguntas à espera da minha aprovação (só nas minhas voltas). */
   pendingQuestions?: number;
   theme: RouteTheme;
+  /** Estado de revisão (filtro de qualidade e denúncias). */
+  reviewStatus?: RouteReviewStatus | null;
+  /** Nota de interesse 0–100 calculada ao gravar. */
+  qualityScore?: number | null;
+  /** Motivo do admin/sistema (só nas minhas voltas). */
+  reviewNote?: string | null;
+  /** Já denunciei esta volta. */
+  reportedByMe?: boolean;
 };
+
+/**
+ * por_validar: pública, à espera de avaliações · validada: confirmada ·
+ * em_revisao: à espera do admin · denunciada: escondida por denúncias · rejeitada: só no perfil do autor.
+ */
+export type RouteReviewStatus = 'por_validar' | 'validada' | 'em_revisao' | 'denunciada' | 'rejeitada';
+export type RouteReportReason = 'sem_interesse' | 'mal_gravada' | 'perigosa' | 'outro';
 
 export type RequirementLevel = 'obrigatorio' | 'recomendado';
 
