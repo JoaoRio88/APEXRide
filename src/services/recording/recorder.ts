@@ -2,13 +2,27 @@ import type { LngLat } from '../../domain/types';
 import { haversineKm } from '../../utils/geo';
 
 /** Uma leitura de GPS. */
-export type Fix = { coord: LngLat; at: number; accuracyM?: number };
+export type Fix = {
+  coord: LngLat;
+  at: number;
+  accuracyM?: number;
+  /** Altitude do GPS (m), para medir subidas. */
+  altitudeM?: number;
+  /** Primeiro ponto depois de uma pausa: o troço até ele não conta (nem distância, nem tempo, nem falha de sinal). */
+  afterPause?: boolean;
+};
 
 export type Recording = {
   id: string;
   startedAt: number;
   finishedAt?: number;
-  status: 'a-gravar' | 'parada';
+  status: 'a-gravar' | 'pausada' | 'parada';
+  /** Retomou de uma pausa e ainda não chegou o primeiro ponto novo. */
+  resumePending?: boolean;
+  /** Tempo total em pausa, em minutos. */
+  pausedMin?: number;
+  /** Quando começou a pausa atual. */
+  pausedAt?: number;
   points: Fix[];
   distanceKm: number;
   /** Tempo em andamento (exclui paragens longas), em minutos. */
@@ -33,14 +47,22 @@ export function addFixes(rec: Recording, fixes: Fix[]): Recording {
   if (rec.status !== 'a-gravar' || !fixes.length) return rec;
   const points = rec.points.slice();
   let { distanceKm, movingMin } = rec;
+  let resumePending = !!rec.resumePending;
   for (const f of [...fixes].sort((a, b) => a.at - b.at)) {
     if (f.accuracyM != null && f.accuracyM > MAX_ACCURACY_M) continue;
     const last = points[points.length - 1];
     if (!last) {
       points.push(f);
+      resumePending = false;
       continue;
     }
     if (f.at <= last.at) continue;
+    if (resumePending) {
+      // Primeiro ponto depois da pausa: começa um troço novo, sem ligar ao anterior.
+      points.push({ ...f, afterPause: true });
+      resumePending = false;
+      continue;
+    }
     const km = haversineKm(last.coord, f.coord);
     if (km * 1000 < MIN_STEP_M) continue;
     const dtMs = f.at - last.at;
@@ -49,11 +71,25 @@ export function addFixes(rec: Recording, fixes: Fix[]): Recording {
     distanceKm += km;
     if (dtMs <= STOP_GAP_MS) movingMin += dtMs / 60_000;
   }
-  return { ...rec, points, distanceKm, movingMin };
+  return { ...rec, points, distanceKm, movingMin, resumePending };
+}
+
+/** Pausa (ex.: almoço): deixa de aceitar pontos até retomar. */
+export function pauseRecording(rec: Recording, now: number): Recording {
+  return rec.status === 'a-gravar' ? { ...rec, status: 'pausada', pausedAt: now } : rec;
+}
+
+/** Retoma depois de uma pausa; o próximo ponto começa um troço novo. */
+export function resumeRecording(rec: Recording, now: number): Recording {
+  if (rec.status !== 'pausada') return rec;
+  const paused = rec.pausedAt ? (now - rec.pausedAt) / 60_000 : 0;
+  return { ...rec, status: 'a-gravar', pausedAt: undefined, pausedMin: (rec.pausedMin ?? 0) + paused, resumePending: rec.points.length > 0 };
 }
 
 export function stopRecording(rec: Recording, now: number): Recording {
-  return rec.status === 'parada' ? rec : { ...rec, status: 'parada', finishedAt: now };
+  if (rec.status === 'parada') return rec;
+  const paused = rec.status === 'pausada' && rec.pausedAt ? (now - rec.pausedAt) / 60_000 : 0;
+  return { ...rec, status: 'parada', finishedAt: now, pausedAt: undefined, pausedMin: (rec.pausedMin ?? 0) + paused, resumePending: false };
 }
 
 /** Pode ser guardada/partilhada? */

@@ -17,13 +17,14 @@ export const TRIP_LOCATION_TASK = 'apexride-trip-location';
 
 type TaskData = { locations?: Location.LocationObject[] };
 
-type Reading = { coords: { longitude: number; latitude: number; accuracy: number | null }; timestamp: number };
+type Reading = { coords: { longitude: number; latitude: number; accuracy: number | null; altitude?: number | null }; timestamp: number };
 
 async function dispatch(locations: Reading[]) {
   const fixes = locations.map((l) => ({
     coord: [l.coords.longitude, l.coords.latitude] as [number, number],
     at: l.timestamp,
     accuracyM: l.coords.accuracy ?? undefined,
+    altitudeM: l.coords.altitude ?? undefined,
   }));
   await Promise.all([ingestPositions(fixes), ingestRecordingFixes(fixes)]);
   // Perigos na estrada (gravilha, óleo…) avisados pela comunidade.

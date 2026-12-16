@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addFixes, createRecording, Fix, Recording, stopRecording } from '@/services/recording/recorder';
+import { addFixes, createRecording, Fix, pauseRecording as pause, Recording, resumeRecording as resume, stopRecording } from '@/services/recording/recorder';
 
 /**
  * Dono da volta a ser gravada. Persiste em AsyncStorage: a tarefa de GPS em
@@ -59,6 +59,28 @@ export function ingestRecordingFixes(fixes: Fix[]): Promise<void> {
     if (!rec || rec.status !== 'a-gravar') return;
     const next = addFixes(rec, fixes);
     if (next !== rec) await save(next);
+  });
+}
+
+/** Pausa a gravação (o GPS é desligado por quem chama). */
+export function pauseRecording(): Promise<Recording | null> {
+  return serial(async () => {
+    const rec = await loadRecording();
+    if (!rec) return null;
+    const next = pause(rec, Date.now());
+    if (next !== rec) await save(next);
+    return next;
+  });
+}
+
+/** Retoma depois de uma pausa (o GPS é ligado por quem chama). */
+export function resumeRecording(): Promise<Recording | null> {
+  return serial(async () => {
+    const rec = await loadRecording();
+    if (!rec) return null;
+    const next = resume(rec, Date.now());
+    if (next !== rec) await save(next);
+    return next;
   });
 }
 

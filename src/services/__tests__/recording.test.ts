@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { LngLat } from '../../domain/types';
 import { parseGpx, trackToGpx } from '../gpx';
-import { addFixes, createRecording, isShareable, simplify, stopRecording, toEwktLineString } from '../recording/recorder';
+import { addFixes, createRecording, isShareable, pauseRecording, resumeRecording, simplify, stopRecording, toEwktLineString } from '../recording/recorder';
 
 const t0 = Date.UTC(2026, 11, 13, 9, 0, 0);
 // ~110 m por passo para norte, a cada 10 s (≈ 40 km/h).
@@ -53,4 +53,25 @@ test('EWKT e GPX da volta', () => {
   assert.match(gpx, /<time>2026-12-13T09:00:00.000Z<\/time>/);
   assert.match(gpx, /Volta &amp; teste/);
   assert.equal(parseGpx(gpx).points.length, 3);
+});
+
+test('pausa: ignora pontos, e o troço até ao primeiro ponto depois de retomar não conta', () => {
+  let r = addFixes(createRecording(t0), fixes.slice(0, 10));
+  const km = r.distanceKm;
+  const min = r.movingMin;
+  r = pauseRecording(r, t0 + 100_000);
+  assert.equal(r.status, 'pausada');
+  assert.equal(addFixes(r, fixes.slice(10, 15)).points.length, 10);
+  // Retoma 1 h depois, 3 km mais à frente (foi almoçar a outro lado).
+  r = resumeRecording(r, t0 + 3_700_000);
+  assert.equal(r.status, 'a-gravar');
+  assert.ok(Math.abs((r.pausedMin ?? 0) - 60) < 0.01);
+  const later = fixes.slice(40, 50).map((f) => ({ ...f, at: f.at + 3_700_000 }));
+  r = addFixes(r, later);
+  assert.equal(r.points.length, 20);
+  assert.equal(r.points[10].afterPause, true);
+  assert.ok(r.distanceKm - km < 1.1, `somou o salto: ${r.distanceKm - km} km`);
+  assert.ok(r.movingMin - min < 2, `contou a pausa: ${r.movingMin - min} min`);
+  r = stopRecording(r, t0 + 4_000_000);
+  assert.equal(r.status, 'parada');
 });
