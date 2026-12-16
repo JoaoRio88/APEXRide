@@ -4,9 +4,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSession } from '@/api/auth';
+import { useAllowMessages } from '@/api/messages';
 import { MyBike, saveMyProfile, useMyProfile } from '@/api/profile';
+import { unblockRider, useBlockedRiders } from '@/api/riders';
+import { RiderAvatar } from '@/components/community/RiderAvatar';
 import { OptionPicker } from '@/components/profile/OptionPicker';
-import { AppText, Banner, Card, GloveButton, Screen, SectionHeader } from '@/components/ui';
+import { AppText, Banner, Card, GloveButton, Screen, SectionHeader, ToggleRow } from '@/components/ui';
 import { bikeBrands, bikeModels } from '@/data/motorcycles';
 import { pickImage, PickedImage } from '@/platform/imagePicker';
 import { colors, gradients, radius, spacing, touch, typography } from '@/theme';
@@ -27,6 +30,20 @@ export default function PerfilEditarScreen() {
   const [km, setKm] = useState(profile.bike?.km != null ? String(profile.bike.km) : '');
   const [bikePhoto, setBikePhoto] = useState<PickedImage | null>(null);
   const [saving, setSaving] = useState(false);
+  const allowMessages = useAllowMessages(userId);
+  const blocked = useBlockedRiders(!!userId);
+
+  const toggleMessages = (v: boolean) =>
+    allowMessages.set(v).catch((e) => Alert.alert('Não foi possível guardar', e instanceof Error ? e.message : String(e)));
+
+  const unblock = async (id: string) => {
+    try {
+      await unblockRider(id);
+      blocked.reload();
+    } catch (e) {
+      Alert.alert('Não foi possível desbloquear', e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const choose = async (aspect: [number, number], set: (p: PickedImage) => void) => {
     try {
@@ -188,6 +205,36 @@ export default function PerfilEditarScreen() {
       </Card>
 
       <GloveButton label="Guardar perfil" icon="save" size="hero" variant="success" loading={saving} onPress={save} />
+
+      {userId && allowMessages.value != null ? (
+        <>
+          <SectionHeader title="Mensagens privadas" />
+          <ToggleRow
+            icon="chatbubbles"
+            label="Aceitar mensagens de outros motards"
+            description="Quem vê o teu perfil pode escrever-te. Quem já te escreveu pode sempre receber a tua resposta. Fica guardado logo."
+            value={allowMessages.value}
+            onChange={toggleMessages}
+          />
+          {blocked.riders.length ? (
+            <Card>
+              <AppText variant="h3">Bloqueados</AppText>
+              {blocked.riders.map((r) => {
+                const label = r.displayName || `@${r.username}`;
+                return (
+                  <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                    <RiderAvatar url={r.avatarUrl} name={label} size={44} />
+                    <AppText variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                      {label}
+                    </AppText>
+                    <GloveButton label="Desbloquear" variant="secondary" onPress={() => unblock(r.id)} style={{ width: 'auto', paddingHorizontal: spacing.md }} />
+                  </View>
+                );
+              })}
+            </Card>
+          ) : null}
+        </>
+      ) : null}
     </Screen>
   );
 }

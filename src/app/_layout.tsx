@@ -41,6 +41,9 @@ export default function RootLayout() {
           <Stack.Screen name="privacidade" options={{ title: 'Privacidade' }} />
           <Stack.Screen name="selos" options={{ title: 'Caderneta de selos' }} />
           <Stack.Screen name="admin" options={{ title: 'Painel de administração' }} />
+          <Stack.Screen name="motard/[username]" options={{ title: 'Motard' }} />
+          <Stack.Screen name="avisos" options={{ title: 'Avisos' }} />
+          <Stack.Screen name="mensagens/[id]" options={{ title: 'Mensagens' }} />
           <Stack.Screen name="viagem" options={{ headerShown: false, gestureEnabled: false }} />
         </Stack>
         <AuthLinkHandler />
