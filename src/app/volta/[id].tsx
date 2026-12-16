@@ -1,8 +1,8 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, TextInput, View } from 'react-native';
 import { useSession } from '@/api/auth';
-import { deleteRoute, myRating, rateRoute, setRouteVisibility, useCommunityRoutes } from '@/api/communityRoutes';
+import { deleteRoute, myRating, rateRoute, reportRoute, reviewStatusText, setRouteVisibility, useCommunityRoutes } from '@/api/communityRoutes';
 import { QuestionsSection } from '@/components/community/QuestionsSection';
 import { StarRating } from '@/components/community/StarRating';
 import { surfaceColor } from '@/components/community/CommunityRouteCard';
@@ -15,7 +15,8 @@ import { trackFromHere } from '@/services/startFromHere';
 import { useAppState } from '@/state/AppState';
 import { refreshPosition } from '@/state/useCurrentLocation';
 import { herePlace } from '@/state/usePlanDestination';
-import { colors, spacing } from '@/theme';
+import type { RouteReportReason } from '@/domain/types';
+import { colors, radius, spacing, touch, typography } from '@/theme';
 import { formatDuration, formatKm } from '@/utils/format';
 
 /** Detalhe de uma volta da comunidade: mapa, classificação e GPX. */
@@ -28,6 +29,9 @@ export default function VoltaScreen() {
   const [busy, setBusy] = useState(false);
   const [going, setGoing] = useState(false);
   const { dispatch } = useAppState();
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState<RouteReportReason>('sem_interesse');
+  const [reportNote, setReportNote] = useState('');
 
   useEffect(() => {
     if (route && session && !route.mine && source === 'supabase') myRating(route.id).then(setMine);
@@ -64,13 +68,34 @@ export default function VoltaScreen() {
   const changeVisibility = async (v: 'publica' | 'privada') => {
     setBusy(true);
     try {
-      await setRouteVisibility(route.id, v);
+      const res = await setRouteVisibility(route.id, v);
+      if (v === 'publica' && res.visibility !== 'publica') {
+        Alert.alert(
+          res.reviewStatus === 'em_revisao' ? 'Vai ser revista' : 'Não pode ir para a comunidade',
+          reviewStatusText(res.reviewStatus, res.visibility) ?? 'Esta volta não cumpre os mínimos para a comunidade (distância, tempo, qualidade do GPS ou interesse). Continua guardada no teu perfil.',
+        );
+      }
     } catch (e) {
       Alert.alert('Não foi possível alterar', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
+
+  const sendReport = async () => {
+    setBusy(true);
+    try {
+      await reportRoute(route.id, reason, reportNote);
+      setReporting(false);
+      Alert.alert('Obrigado', 'A denúncia foi registada. Com várias denúncias a volta sai do mapa até ser revista.');
+    } catch (e) {
+      Alert.alert('Não foi possível denunciar', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusText = route.mine ? reviewStatusText(route.reviewStatus, route.visibility) : null;
 
   const remove = () =>
     Alert.alert('Apagar esta volta?', 'Deixa de aparecer na comunidade. Não dá para desfazer.', [
@@ -117,7 +142,19 @@ export default function VoltaScreen() {
           {route.avgStars != null ? `${route.avgStars.toFixed(1).replace('.', ',')} · ${route.ratings} classificações` : 'Sem classificações'}
         </AppText>
         {route.surface ? <Tag label={`asfalto ${route.surface}`} color={surfaceColor[route.surface]} /> : null}
+        {route.reviewStatus === 'por_validar' && route.visibility === 'publica' ? <Tag icon="time" label="por validar" color={colors.warning} /> : null}
+        {route.reviewStatus === 'validada' && route.visibility === 'publica' ? <Tag icon="checkmark-circle" label="validada" color={colors.success} /> : null}
       </View>
+      {statusText ? (
+        <Banner tone={route.reviewStatus === 'rejeitada' || route.reviewStatus === 'denunciada' ? 'warning' : 'info'} title="Estado na comunidade">
+          <AppText color="textSecondary">{statusText}</AppText>
+          {route.reviewNote ? (
+            <AppText variant="caption" color="textSecondary">
+              Motivo: {route.reviewNote}
+            </AppText>
+          ) : null}
+        </Banner>
+      ) : null}
       {route.description ? (
         <Card>
           <AppText>{route.description}</AppText>
@@ -163,6 +200,53 @@ export default function VoltaScreen() {
         onPress={() => shareGpx(trackToGpx(route.geometry.map((coord) => ({ coord })), route.title), route.title)}
       />
       {route.mine ? <GloveButton label="Apagar volta" icon="trash" variant="ghost" onPress={remove} /> : null}
+      {!route.mine && source === 'supabase' && session && route.visibility === 'publica' ? (
+        route.reportedByMe ? (
+          <AppText variant="caption" color="textMuted">
+            Já denunciaste esta volta. Obrigado.
+          </AppText>
+        ) : reporting ? (
+          <Card>
+            <AppText variant="h3">Denunciar esta volta</AppText>
+            <AppText color="textSecondary">Com várias denúncias a volta sai do mapa até ser revista.</AppText>
+            <ChipGroup<RouteReportReason>
+              accessibilityLabel="Motivo da denúncia"
+              value={reason}
+              onChange={setReason}
+              options={[
+                { value: 'sem_interesse', label: 'Sem interesse' },
+                { value: 'mal_gravada', label: 'Mal gravada' },
+                { value: 'perigosa', label: 'Perigosa' },
+                { value: 'outro', label: 'Outro' },
+              ]}
+            />
+            <TextInput
+              value={reportNote}
+              onChangeText={setReportNote}
+              placeholder="Detalhes (opcional)"
+              placeholderTextColor={colors.textMuted}
+              maxLength={300}
+              style={{
+                minHeight: touch.glove,
+                borderRadius: radius.md,
+                backgroundColor: colors.surfaceRaised,
+                borderWidth: 2,
+                borderColor: colors.border,
+                color: colors.text,
+                paddingHorizontal: spacing.lg,
+                ...typography.body,
+              }}
+              accessibilityLabel="Detalhes da denúncia"
+            />
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <GloveButton label="Cancelar" variant="ghost" onPress={() => setReporting(false)} style={{ flex: 1 }} />
+              <GloveButton label="Enviar" icon="flag" variant="warning" loading={busy} onPress={sendReport} style={{ flex: 1 }} />
+            </View>
+          </Card>
+        ) : (
+          <GloveButton label="Denunciar volta" icon="flag-outline" variant="ghost" onPress={() => setReporting(true)} accessibilityHint="Sem interesse, mal gravada ou perigosa" />
+        )
+      ) : null}
       {source === 'exemplos' ? (
         <Banner tone="info" title="Exemplo de demonstração">
           <AppText color="textSecondary">Sem ligação ao servidor, as voltas mostradas são exemplos.</AppText>

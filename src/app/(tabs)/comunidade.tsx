@@ -112,6 +112,8 @@ export default function ComunidadeScreen() {
           variant="success"
           onPress={() => router.push('/gravar')}
         />
+      ) : recording?.status === 'pausada' ? (
+        <GloveButton label={`Em pausa · ${formatKm(recording.distanceKm)} — retomar`} icon="pause" size="hero" variant="secondary" onPress={() => router.push('/gravar')} />
       ) : recording?.status === 'parada' ? (
         <GloveButton label="Guardar a volta gravada" icon="save" size="hero" onPress={() => router.push('/gravar')} />
       ) : (

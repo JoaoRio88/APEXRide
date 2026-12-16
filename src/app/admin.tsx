@@ -1,12 +1,13 @@
 import { View } from 'react-native';
 import { useAdminStats } from '@/api/stats';
+import { ReviewQueue } from '@/components/admin/ReviewQueue';
 import { WeeklyBars } from '@/components/admin/WeeklyBars';
 import { AppText, Banner, Card, GloveButton, Metric, Screen } from '@/components/ui';
 import { colors, spacing } from '@/theme';
 
 const n = (v: number) => v.toLocaleString('pt-PT');
 
-/** Painel de administração: só números agregados, nunca dados pessoais. */
+/** Painel de administração: fila de revisão das voltas e números agregados (sem dados pessoais). */
 export default function AdminScreen() {
   const { data, error, loading, reload } = useAdminStats();
 
@@ -33,6 +34,8 @@ export default function AdminScreen() {
   return (
     <Screen>
       <AppText color="textSecondary">Popularidade da APEXRide. Só totais: o painel não mostra quem é quem.</AppText>
+
+      <ReviewQueue />
 
       <Card>
         <AppText variant="h3">Motards</AppText>
