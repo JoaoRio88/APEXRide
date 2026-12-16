@@ -1,10 +1,10 @@
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ComponentProps, useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useCommunityRoutes } from '@/api/communityRoutes';
 import { CommunityRouteCard } from '@/components/community/CommunityRouteCard';
-import { AppText, Banner, GloveButton, Screen, SectionHeader } from '@/components/ui';
-import { DropdownButton, DropdownList, type DropdownOption } from '@/components/ui/Dropdown';
+import { AppText, Banner, DropdownButton, DropdownList, GloveButton, IconButton, Screen, SectionHeader } from '@/components/ui';
 import { useMythicRoutes } from '@/api/mythicRoutes';
 import { ClassicRouteCard } from '@/components/community/ClassicRouteCard';
 import { MythicCard } from '@/components/explore/MythicCard';
@@ -12,7 +12,7 @@ import { ClassicRoute, classicRoutes } from '@/data/classicRoutes';
 import { COUNTRY_NAMES, regionOf, ROUTE_THEMES } from '@/data/themes';
 import type { CountryCode, MythicRoute, RouteTheme } from '@/domain/types';
 import { useRecording } from '@/state/useRecording';
-import { spacing } from '@/theme';
+import { colors, radius, spacing, touch, typography } from '@/theme';
 import { formatKm } from '@/utils/format';
 
 type ThemeFilter = 'todos' | RouteTheme;
@@ -30,8 +30,12 @@ export default function ComunidadeScreen() {
   const [shown, setShown] = useState(PAGE);
   const [shownFeatured, setShownFeatured] = useState(PAGE);
   const [allMine, setAllMine] = useState(false);
-  // Só um menu aberto de cada vez.
-  const [openList, setOpenList] = useState<'tema' | 'onde' | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  // Dentro do filtro: só um menu (país ou localidade) aberto de cada vez.
+  const [openList, setOpenList] = useState<'pais' | 'local' | null>(null);
+  // Motard escolhido na pesquisa: mostra só as voltas dele.
+  const [author, setAuthor] = useState<string | null>(null);
+  const [authorQuery, setAuthorQuery] = useState('');
 
   const mine = routes.filter((r) => r.mine);
   const pendingTotal = mine.reduce((a, r) => a + (r.pendingQuestions ?? 0), 0);
@@ -58,27 +62,32 @@ export default function ComunidadeScreen() {
   );
 
   const inPlace = (c: CountryCode, reg: string) => (country === 'todos' || c === country) && (region === 'todas' || reg === region);
+  const byAuthor = (r: { author: string }) => !author || r.author === author;
   const countFor = (t: ThemeFilter) =>
-    others.filter((o) => (t === 'todos' || o.route.theme === t) && inPlace(o.route.country, o.region)).length +
-    featured.filter((f) => (t === 'todos' || f.theme === t) && inPlace(f.country, f.region)).length;
+    others.filter((o) => (t === 'todos' || o.route.theme === t) && inPlace(o.route.country, o.region) && byAuthor(o.route)).length +
+    (author ? 0 : featured.filter((f) => (t === 'todos' || f.theme === t) && inPlace(f.country, f.region)).length);
 
-  // País e região num só menu: cada país seguido das suas regiões.
-  const places = useMemo(() => {
-    const byCountry = new Map<CountryCode, Set<string>>();
-    for (const p of [...others.map((o) => ({ c: o.route.country, r: o.region })), ...featured.map((f) => ({ c: f.country, r: f.region }))]) {
-      if (!byCountry.has(p.c)) byCountry.set(p.c, new Set());
-      byCountry.get(p.c)!.add(p.r);
-    }
-    return [...byCountry.entries()]
-      .sort(([a], [b]) => COUNTRY_NAMES[a].localeCompare(COUNTRY_NAMES[b], 'pt'))
-      .map(([c, regs]) => ({ country: c, regions: [...regs].sort((x, y) => x.localeCompare(y, 'pt')) }));
-  }, [others, featured]);
+  const countries = useMemo(
+    () => [...new Set<CountryCode>([...others.map((o) => o.route.country), ...featured.map((f) => f.country)])],
+    [others, featured],
+  );
+  const regions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...others.filter((o) => country === 'todos' || o.route.country === country).map((o) => o.region),
+          ...featured.filter((f) => country === 'todos' || f.country === country).map((f) => f.region),
+        ]),
+      ].sort((a, b) => a.localeCompare(b, 'pt')),
+    [others, featured, country],
+  );
 
   const anyTheme = theme ?? 'todos';
-  const list = others.filter((o) => (anyTheme === 'todos' || o.route.theme === anyTheme) && inPlace(o.route.country, o.region));
-  const featuredList = featured.filter((f) => (anyTheme === 'todos' || f.theme === anyTheme) && inPlace(f.country, f.region));
+  const list = others.filter((o) => (anyTheme === 'todos' || o.route.theme === anyTheme) && inPlace(o.route.country, o.region) && byAuthor(o.route));
+  // Com um motard escolhido, as rotas míticas e clássicas saem (não são dele).
+  const featuredList = author ? [] : featured.filter((f) => (anyTheme === 'todos' || f.theme === anyTheme) && inPlace(f.country, f.region));
   // As listas só aparecem quando o motard escolhe um tema, um país ou uma região.
-  const chosen = theme !== null || country !== 'todos' || region !== 'todas';
+  const chosen = theme !== null || country !== 'todos' || region !== 'todas' || author !== null;
   // Sem nada escolhido: as 4 voltas mais recentes da comunidade. Enquanto houver
   // menos de 4, completa com rotas míticas de exemplo (só para ver).
   const latest = useMemo(
@@ -86,33 +95,24 @@ export default function ComunidadeScreen() {
     [others],
   );
   const examples = useMemo(() => featured.filter((f) => f.mythic).slice(0, LATEST - latest.length), [featured, latest.length]);
-  const placeFilter = [country !== 'todos' ? COUNTRY_NAMES[country] : null, region !== 'todas' ? region : null].filter(Boolean).join(' · ');
-  const placeValue = region !== 'todas' ? `r:${country}:${region}` : country !== 'todos' ? `c:${country}` : 'todos';
-  const anyThemeCount = (c: CountryCode, reg?: string) =>
-    others.filter((o) => (anyTheme === 'todos' || o.route.theme === anyTheme) && o.route.country === c && (!reg || o.region === reg)).length +
-    featured.filter((f) => (anyTheme === 'todos' || f.theme === anyTheme) && f.country === c && (!reg || f.region === reg)).length;
-  const placeOptions: DropdownOption<string>[] = [
-    { value: 'todos', label: 'Em todo o lado', icon: 'earth' },
-    ...places.flatMap((p) => [
-      { value: `c:${p.country}`, label: COUNTRY_NAMES[p.country], icon: 'flag-outline', meta: voltas(anyThemeCount(p.country)) },
-      ...(p.regions.length > 1
-        ? p.regions.map((r) => ({ value: `r:${p.country}:${r}`, label: r, indent: true, meta: voltas(anyThemeCount(p.country, r)) }))
-        : []),
-    ]),
-  ];
+  const placeFilter = [author, country !== 'todos' ? COUNTRY_NAMES[country] : null, region !== 'todas' ? region : null].filter(Boolean).join(' · ');
 
-  // Escolher fecha o menu; voltar a escolher o mesmo tema tira o filtro.
-  const pickTheme = (t: ThemeFilter) => {
-    setTheme(theme === t ? null : t);
-    setOpenList(null);
+  // Motards da comunidade com voltas partilhadas, para a pesquisa (sem ligar a acentos nem maiúsculas).
+  const authors = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const o of others) n.set(o.route.author, (n.get(o.route.author) ?? 0) + 1);
+    return [...n.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+  }, [others]);
+  const q = fold(authorQuery.trim());
+  const authorHits = q ? authors.filter((a) => fold(a.name).includes(q)).slice(0, 5) : [];
+  const resetPages = () => {
     setShown(PAGE);
     setShownFeatured(PAGE);
   };
-  const pickPlace = (v: string) => {
-    const [kind, c, ...rest] = v.split(':');
-    setCountry(kind === 'todos' ? 'todos' : (c as CountryCode));
-    setRegion(kind === 'r' ? rest.join(':') : 'todas');
-    setOpenList(null);
+
+  // Tocar outra vez no tema escolhido fecha a lista.
+  const pickTheme = (t: ThemeFilter) => {
+    setTheme(theme === t ? null : t);
     setShown(PAGE);
     setShownFeatured(PAGE);
   };
@@ -120,7 +120,8 @@ export default function ComunidadeScreen() {
     setTheme(null);
     setCountry('todos');
     setRegion('todas');
-    setOpenList(null);
+    setAuthor(null);
+    setAuthorQuery('');
   };
 
   return (
@@ -160,44 +161,182 @@ export default function ComunidadeScreen() {
       ) : null}
 
       <SectionHeader
-        title="Explorar voltas"
-        hint={chosen ? undefined : 'Escolhe um tema ou um sítio para ver mais'}
+        title="Explorar por tema"
+        hint={placeFilter ? `Filtro: ${placeFilter}` : 'Escolhe um tema para ver as voltas'}
         action={chosen ? { label: 'Limpar', onPress: clearFilters } : undefined}
+        right={
+          countries.length > 1 || regions.length > 1 || authors.length ? (
+            <IconButton
+              icon={placeFilter ? 'funnel' : 'funnel-outline'}
+              label="Filtrar por país, região ou motard"
+              framed
+              color={placeFilter ? colors.primary : colors.text}
+              onPress={() => {
+                setOpenList(null);
+                setFilterOpen(true);
+              }}
+            />
+          ) : null
+        }
       />
-      <View style={styles.filters}>
-        <DropdownButton
-          label="Tema"
-          value={theme ? themeName(theme) : 'Escolher'}
-          icon={theme ? themeIcon(theme) : 'shape-outline'}
-          active={theme !== null}
-          open={openList === 'tema'}
-          onPress={() => setOpenList(openList === 'tema' ? null : 'tema')}
-        />
-        {placeOptions.length > 2 ? (
-          <DropdownButton
-            label="Onde"
-            value={placeFilter || 'Todos'}
-            icon="map-marker-outline"
-            active={!!placeFilter}
-            open={openList === 'onde'}
-            onPress={() => setOpenList(openList === 'onde' ? null : 'onde')}
+      <View style={styles.grid}>
+        <ThemeTile icon="view-grid-outline" label="Todos" count={countFor('todos')} active={theme === 'todos'} onPress={() => pickTheme('todos')} />
+        {ROUTE_THEMES.map((t) => (
+          <ThemeTile
+            key={t.id}
+            icon={t.icon}
+            label={t.label}
+            count={countFor(t.id)}
+            active={theme === t.id}
+            onPress={() => pickTheme(t.id)}
           />
-        ) : null}
+        ))}
       </View>
-      {openList === 'tema' ? (
-        <DropdownList<ThemeFilter>
-          accessibilityLabel="Escolher tema"
-          value={theme}
-          onChange={pickTheme}
-          options={[
-            { value: 'todos', label: 'Todos os temas', icon: 'view-grid-outline', meta: voltas(countFor('todos')) },
-            ...ROUTE_THEMES.map((t) => ({ value: t.id as ThemeFilter, label: t.label, icon: t.icon, meta: voltas(countFor(t.id)) })),
-          ]}
-        />
-      ) : null}
-      {openList === 'onde' ? (
-        <DropdownList<string> accessibilityLabel="Escolher país ou região" value={placeValue} onChange={pickPlace} options={placeOptions} />
-      ) : null}
+
+      <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setFilterOpen(false)} accessibilityLabel="Fechar filtros">
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+              <AppText variant="h3">Filtrar voltas</AppText>
+
+              {authors.length ? (
+                <>
+                  <AppText variant="bodyStrong">Motard</AppText>
+                  {author ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`A ver as voltas de ${author}. Tirar`}
+                      onPress={() => {
+                        setAuthor(null);
+                        resetPages();
+                      }}
+                      style={({ pressed }) => [styles.picked, { opacity: pressed ? 0.85 : 1 }]}
+                    >
+                      <Ionicons name="person-circle" size={26} color={colors.primary} />
+                      <AppText variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
+                        Voltas de {author}
+                      </AppText>
+                      <Ionicons name="close-circle" size={26} color={colors.textSecondary} />
+                    </Pressable>
+                  ) : (
+                    <View style={styles.searchRow}>
+                      <Ionicons name="search" size={22} color={colors.textSecondary} />
+                      <TextInput
+                        value={authorQuery}
+                        onChangeText={setAuthorQuery}
+                        placeholder="Procurar motard pelo nome"
+                        placeholderTextColor={colors.textMuted}
+                        style={styles.searchInput}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="search"
+                        accessibilityLabel="Procurar motard pelo nome"
+                      />
+                      {authorQuery ? (
+                        <Pressable onPress={() => setAuthorQuery('')} hitSlop={touch.hitSlop} accessibilityLabel="Limpar pesquisa">
+                          <Ionicons name="close-circle" size={24} color={colors.textSecondary} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  )}
+                  {!author && authorHits.length ? (
+                    <DropdownList<string>
+                      accessibilityLabel="Motards encontrados"
+                      value={null}
+                      onChange={(name) => {
+                        setAuthor(name);
+                        setAuthorQuery('');
+                        resetPages();
+                      }}
+                      options={authorHits.map((h) => ({ value: h.name, label: h.name, icon: 'account-circle-outline', meta: voltas(h.count) }))}
+                    />
+                  ) : null}
+                  {!author && q && !authorHits.length ? (
+                    <AppText variant="caption" color="textSecondary">
+                      Nenhum motard com voltas partilhadas tem esse nome.
+                    </AppText>
+                  ) : null}
+                </>
+              ) : null}
+
+              {countries.length > 1 || regions.length > 1 ? (
+                <>
+                  <AppText variant="bodyStrong">Onde</AppText>
+                  <View style={styles.dropRow}>
+                    {countries.length > 1 ? (
+                      <DropdownButton
+                        label="País"
+                        value={country === 'todos' ? 'Todos' : COUNTRY_NAMES[country]}
+                        icon="flag-outline"
+                        active={country !== 'todos'}
+                        open={openList === 'pais'}
+                        onPress={() => setOpenList(openList === 'pais' ? null : 'pais')}
+                      />
+                    ) : null}
+                    {regions.length > 1 ? (
+                      <DropdownButton
+                        label="Região"
+                        value={region === 'todas' ? 'Todas' : region}
+                        icon="map-marker-outline"
+                        active={region !== 'todas'}
+                        open={openList === 'local'}
+                        onPress={() => setOpenList(openList === 'local' ? null : 'local')}
+                      />
+                    ) : null}
+                  </View>
+                  {openList === 'pais' ? (
+                    <DropdownList<'todos' | CountryCode>
+                      accessibilityLabel="Escolher país"
+                      value={country}
+                      onChange={(c) => {
+                        setCountry(c);
+                        setRegion('todas');
+                        setOpenList(null);
+                        resetPages();
+                      }}
+                      options={[
+                        { value: 'todos', label: 'Todos os países', icon: 'earth' },
+                        ...countries.map((c) => ({ value: c, label: COUNTRY_NAMES[c] })),
+                      ]}
+                    />
+                  ) : null}
+                  {openList === 'local' ? (
+                    <DropdownList<string>
+                      accessibilityLabel="Escolher região"
+                      value={region}
+                      onChange={(r) => {
+                        setRegion(r);
+                        setOpenList(null);
+                        resetPages();
+                      }}
+                      options={[{ value: 'todas', label: 'Todas as regiões', icon: 'map-outline' }, ...regions.map((r) => ({ value: r, label: r }))]}
+                    />
+                  ) : null}
+                  <AppText variant="caption" color="textSecondary">
+                    Os países e as regiões vão aparecendo à medida que a comunidade partilha voltas.
+                  </AppText>
+                </>
+              ) : null}
+
+              <GloveButton label="Ver voltas" icon="checkmark" onPress={() => setFilterOpen(false)} />
+              {placeFilter ? (
+                <GloveButton
+                  label="Limpar filtro"
+                  icon="close"
+                  variant="secondary"
+                  onPress={() => {
+                    setCountry('todos');
+                    setRegion('todas');
+                    setAuthor(null);
+                    setAuthorQuery('');
+                    setOpenList(null);
+                  }}
+                />
+              ) : null}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {!chosen && latest.length + examples.length ? (
         <>
@@ -254,10 +393,84 @@ export default function ComunidadeScreen() {
   );
 }
 
-const themeName = (t: ThemeFilter) => (t === 'todos' ? 'Todos' : (ROUTE_THEMES.find((x) => x.id === t)?.label ?? 'Todos'));
-const themeIcon = (t: ThemeFilter) => (t === 'todos' ? 'view-grid-outline' : (ROUTE_THEMES.find((x) => x.id === t)?.icon ?? 'shape-outline'));
+function ThemeTile(props: { icon: string; label: string; count: number; active: boolean; onPress: () => void }) {
+  const { icon, label, count, active, onPress } = props;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${label}, ${count} ${count === 1 ? 'volta' : 'voltas'}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, active && styles.tileOn, { opacity: pressed ? 0.85 : 1 }]}
+    >
+      <MaterialCommunityIcons
+        name={icon as ComponentProps<typeof MaterialCommunityIcons>['name']}
+        size={28}
+        color={active ? colors.primary : colors.textSecondary}
+      />
+      <View style={{ flex: 1 }}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {label}
+        </AppText>
+        <AppText variant="caption" color="textSecondary">
+          {count} {count === 1 ? 'volta' : 'voltas'}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Para comparar nomes sem ligar a acentos nem maiúsculas. */
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const voltas = (n: number) => `${n} ${n === 1 ? 'volta' : 'voltas'}`;
 
 const styles = StyleSheet.create({
-  filters: { flexDirection: 'row', gap: spacing.sm },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+    maxHeight: '88%',
+  },
+  sheetBody: { gap: spacing.md },
+  dropRow: { flexDirection: 'row', gap: spacing.sm },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: touch.glove,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  searchInput: { flex: 1, color: colors.text, ...typography.body, paddingVertical: spacing.sm },
+  picked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: touch.glove,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: {
+    width: '48.5%',
+    minHeight: touch.glove + 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  tileOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
 });
