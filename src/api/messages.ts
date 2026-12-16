@@ -96,24 +96,53 @@ export function useInbox(): Inbox {
   return value;
 }
 
-/** Usar uma vez (no cabeçalho): escuta as mensagens novas em tempo real. */
+// Um só canal de tempo real para a app inteira. O sino aparece em várias abas
+// (Início e Perfil); abrir o mesmo canal duas vezes faz o Supabase lançar
+// "cannot add postgres_changes callbacks after subscribe()" e a app ia abaixo.
+let realtime: { uid: string; users: number; stop: () => void } | null = null;
+
+function startRealtime(uid: string): () => void {
+  if (!supabase) return () => undefined;
+  if (realtime && realtime.uid !== uid) {
+    realtime.stop();
+    realtime = null;
+  }
+  if (!realtime) {
+    const client = supabase;
+    try {
+      const channel = client
+        .channel(`mensagens:${uid}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `recipient_id=eq.${uid}` }, (payload) => {
+          const from = String((payload.new as Raw).sender_id ?? '');
+          refreshConversations();
+          threadListeners.forEach((l) => l(from));
+        })
+        .subscribe();
+      realtime = { uid, users: 0, stop: () => void client.removeChannel(channel) };
+    } catch (e) {
+      // Sem tempo real fica a atualização de minuto a minuto; nunca deixa a app ir abaixo.
+      console.warn('[mensagens] tempo real indisponível', e);
+      return () => undefined;
+    }
+  }
+  const mine = realtime;
+  mine.users += 1;
+  return () => {
+    mine.users -= 1;
+    if (mine.users <= 0 && realtime === mine) {
+      mine.stop();
+      realtime = null;
+    }
+  };
+}
+
+/** Escuta as mensagens novas em tempo real (pode estar em vários ecrãs: partilham o canal). */
 export function useMessageRealtime() {
   const { session } = useSession();
   const uid = session?.user.id;
   useEffect(() => {
-    if (!supabase || !uid) return;
-    const client = supabase;
-    const channel = client
-      .channel(`mensagens:${uid}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `recipient_id=eq.${uid}` }, (payload) => {
-        const from = String((payload.new as Raw).sender_id ?? '');
-        refreshConversations();
-        threadListeners.forEach((l) => l(from));
-      })
-      .subscribe();
-    return () => {
-      client.removeChannel(channel);
-    };
+    if (!uid) return;
+    return startRealtime(uid);
   }, [uid]);
 }
 
