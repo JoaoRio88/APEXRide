@@ -148,8 +148,6 @@ export type CountryLaws = {
   name: string;
   flag: string;
   emergencyNumber: string;
-  sourceUrl: string;
-  lastVerified: string;
   mandatory: RegulationItem[];
   recommended: RegulationItem[];
 };
@@ -165,8 +163,6 @@ export function countryLawsFor(route: Pick<PlannedRoute, 'countries'>, regulatio
       name: r.name,
       flag: r.flag,
       emergencyNumber: r.emergencyNumber,
-      sourceUrl: r.sourceUrl,
-      lastVerified: r.lastVerified,
       mandatory: r.items.filter((i) => i.level === 'obrigatorio'),
       recommended: r.items.filter((i) => i.level === 'recomendado'),
     }));

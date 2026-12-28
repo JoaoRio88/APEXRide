@@ -185,6 +185,10 @@ export type RegulationItem = {
   detail: string;
   level: RequirementLevel;
   kind: 'equipamento' | 'regra';
+  /** Página oficial onde a regra foi confirmada. */
+  sourceUrl: string;
+  /** Dia da verificação (AAAA-MM-DD); null = por confirmar. */
+  lastVerified: string | null;
 };
 
 export type CountryRegulation = {
@@ -193,9 +197,6 @@ export type CountryRegulation = {
   flag: string;
   emergencyNumber: string;
   items: RegulationItem[];
-  /** Data da última verificação manual da informação. */
-  lastVerified: string;
-  sourceUrl: string;
 };
 
 export type RoadType = 'curvas' | 'nacionais' | 'rapido';

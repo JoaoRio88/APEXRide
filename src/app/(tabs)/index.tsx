@@ -139,7 +139,7 @@ function SafetyCard(props: {
   const mandatory = regulations
     .filter((r) => abroad.includes(r.country))
     .flatMap((r) => r.items.filter((i) => i.level === 'obrigatorio' && i.kind === 'equipamento').map((i) => i.title));
-  const unique = [...new Set(mandatory)].slice(0, 3);
+  const unique = [...new Set(mandatory)];
 
   const checklist = unique.length ? unique : ['Luvas CE', 'Colete refletor', 'Kit de primeiros socorros'];
 

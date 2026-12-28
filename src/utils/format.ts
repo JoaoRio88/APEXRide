@@ -13,3 +13,8 @@ export function formatDuration(min: number): string {
 export function fillTemplate(template: string, vars: Record<string, string>): string {
   return template.replace(/\[(\w+)\]/g, (_, k: string) => vars[k] ?? `[${k}]`);
 }
+
+/** "2026-12-28" → "28/12/2026" */
+export function formatIsoDate(iso: string): string {
+  return iso.slice(0, 10).split('-').reverse().join('/');
+}
