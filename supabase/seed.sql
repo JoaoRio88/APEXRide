@@ -1,6 +1,6 @@
 -- GERADO por tools/generate-seed.ts a partir de src/data/mock — não editar à mão.
--- Dados de arranque (desenvolvimento). A regulamentação está em rascunho:
--- last_verified_at fica a null até alguém validar cada item na fonte oficial.
+-- Dados de arranque (desenvolvimento). Na regulamentação,
+-- last_verified_at a null quer dizer que a regra está por confirmar na fonte oficial.
 -- Idempotente: pode ser corrido mais do que uma vez.
 
 insert into countries (code, name_pt, emergency_number) values
@@ -23,29 +23,43 @@ insert into badges (id, name, description, octanas_reward) values
 on conflict (id) do update set name = excluded.name, description = excluded.description, octanas_reward = excluded.octanas_reward;
 
 delete from country_regulations;
-insert into country_regulations (country_code, kind, level, title, detail, source_url, sort_order) values
-  ('PT', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro, devidamente apertado.', 'https://www.ansr.pt', 1),
-  ('PT', 'regra', 'obrigatorio', 'Médios sempre ligados', 'Motociclos circulam com luz de cruzamento acesa, de dia e de noite.', 'https://www.ansr.pt', 2),
-  ('PT', 'regra', 'obrigatorio', 'Álcool: 0,5 g/l', '0,2 g/l para carta com menos de 3 anos e condutores profissionais.', 'https://www.ansr.pt', 3),
-  ('PT', 'regra', 'recomendado', 'Portagens eletrónicas', 'Algumas autoestradas só têm cobrança eletrónica: matrículas estrangeiras devem registar-se antes de entrar.', 'https://www.ansr.pt', 4),
-  ('PT', 'equipamento', 'recomendado', 'Luvas certificadas CE', 'Não exigidas por lei, mas fortemente recomendadas.', 'https://www.ansr.pt', 5),
-  ('PT', 'equipamento', 'recomendado', 'Colete refletor', 'Útil numa paragem na berma.', 'https://www.ansr.pt', 6),
-  ('ES', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro.', 'https://www.dgt.es', 1),
-  ('ES', 'regra', 'obrigatorio', 'Luz de cruzamento acesa', 'Obrigatória para motociclos em qualquer via, de dia e de noite.', 'https://www.dgt.es', 2),
-  ('ES', 'regra', 'obrigatorio', 'Álcool: 0,5 g/l (0,25 mg/l ar)', '0,3 g/l para condutores noveis e profissionais.', 'https://www.dgt.es', 3),
-  ('ES', 'equipamento', 'recomendado', 'Colete refletor', 'Usar ao sair da mota numa via interurbana com pouca visibilidade.', 'https://www.dgt.es', 4),
-  ('ES', 'equipamento', 'recomendado', 'Luz V16', 'Obrigatória para automóveis; nas motas é recomendada para sinalizar uma avaria.', 'https://www.dgt.es', 5),
-  ('ES', 'equipamento', 'recomendado', 'Luvas certificadas CE', 'Recomendadas; não exigidas por lei.', 'https://www.dgt.es', 6),
-  ('FR', 'equipamento', 'obrigatorio', 'Luvas certificadas CE', 'Obrigatórias para condutor e passageiro.', 'https://www.securite-routiere.gouv.fr', 1),
-  ('FR', 'equipamento', 'obrigatorio', 'Autocolantes refletores no capacete', 'Quatro autocolantes retrorrefletores (frente, trás e lados).', 'https://www.securite-routiere.gouv.fr', 2),
-  ('FR', 'equipamento', 'obrigatorio', 'Colete refletor a bordo', 'Tem de ir na mota e ser vestido em caso de paragem de emergência.', 'https://www.securite-routiere.gouv.fr', 3),
-  ('FR', 'regra', 'obrigatorio', 'Detetores de radar proibidos', 'Inclui avisos de radares fixos no GPS: desativar antes de entrar.', 'https://www.securite-routiere.gouv.fr', 4),
-  ('FR', 'regra', 'obrigatorio', 'Sem auriculares', 'Proibidos auriculares e headsets; intercomunicadores integrados no capacete são tolerados.', 'https://www.securite-routiere.gouv.fr', 5),
-  ('FR', 'regra', 'obrigatorio', 'Vinheta Crit’Air nas ZFE', 'Necessária para circular em zonas de baixas emissões de várias cidades.', 'https://www.securite-routiere.gouv.fr', 6),
-  ('FR', 'regra', 'obrigatorio', 'Álcool: 0,5 g/l', '0,2 g/l para carta probatória.', 'https://www.securite-routiere.gouv.fr', 7),
-  ('AD', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro.', 'https://www.govern.ad', 1),
-  ('AD', 'regra', 'obrigatorio', 'Alfândega à saída', 'Andorra está fora da UE: limites de tabaco, álcool e combustível extra no regresso.', 'https://www.govern.ad', 2),
-  ('AD', 'equipamento', 'recomendado', 'Colete refletor', 'Recomendado nas estradas de montanha.', 'https://www.govern.ad', 3);
+insert into country_regulations (country_code, kind, level, title, detail, source_url, last_verified_at, sort_order) values
+  ('PT', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro, bem ajustado e apertado (art. 82.º).', 'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830', '2026-12-28', 1),
+  ('PT', 'regra', 'obrigatorio', 'Médios sempre ligados', 'As motas circulam com a luz de cruzamento e a de presença atrás acesas (art. 93.º).', 'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830', '2026-12-28', 2),
+  ('PT', 'regra', 'obrigatorio', 'Álcool: abaixo de 0,5 g/l', 'A partir de 0,2 g/l já é infração nos 3 primeiros anos de carta e para condutores de táxi, TVDE, socorro e pesados (art. 81.º).', 'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830', '2026-12-28', 3),
+  ('PT', 'regra', 'obrigatorio', 'Sem auscultadores nos dois ouvidos', 'É permitido um só auricular, ou microfone com altifalante, que não obrigue a manuseamento continuado (art. 84.º).', 'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830', '2026-12-28', 4),
+  ('PT', 'regra', 'obrigatorio', 'Detetores de radar proibidos', 'É proibido instalar ou usar aparelhos que revelem ou perturbem os radares (art. 84.º).', 'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830', '2026-12-28', 5),
+  ('PT', 'regra', 'recomendado', 'Portagens eletrónicas', 'Algumas autoestradas só têm cobrança eletrónica. Com matrícula estrangeira, trata do pagamento antes: EASYToll, TollCard, TollService ou Via Verde Visitors.', 'https://www.gov.pt/guias/regras-de-transito-e-mobilidade-em-portugal', '2026-12-28', 6),
+  ('PT', 'equipamento', 'recomendado', 'Luvas de proteção', 'Não são exigidas por lei em Portugal, mas são muito recomendadas.', 'https://ansr.pt/sites/default/files/noticias-docs/2%20Rodas%20a%20Motor.pdf', '2026-12-28', 7),
+  ('PT', 'equipamento', 'recomendado', 'Colete refletor na mota', 'As motas não são obrigadas a levá-lo (art. 88.º), mas é útil numa paragem na berma.', 'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830', '2026-12-28', 8),
+  ('ES', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro, em todas as vias.', 'https://www.boe.es/buscar/doc.php?id=BOE-A-2026-13889', '2026-12-28', 1),
+  ('ES', 'equipamento', 'obrigatorio', 'Luvas de proteção', 'Condutor e passageiro, fora das localidades, desde 1 de outubro de 2026. Até sair a ordem com as características técnicas, servem as luvas de proteção atuais.', 'https://www.boe.es/buscar/doc.php?id=BOE-A-2026-13889', '2026-12-28', 2),
+  ('ES', 'equipamento', 'obrigatorio', 'Calçado fechado', 'Condutor e passageiro, em todas as vias, desde 1 de outubro de 2026. Tem de cobrir o pé todo.', 'https://www.boe.es/buscar/doc.php?id=BOE-A-2026-13889', '2026-12-28', 3),
+  ('ES', 'equipamento', 'obrigatorio', 'Colete refletor na mota', 'Tem de ir na mota desde 1 de outubro de 2026. O condutor veste-o ao sair da mota para a faixa ou a berma, fora das localidades.', 'https://www.boe.es/buscar/doc.php?id=BOE-A-2026-13889', '2026-12-28', 4),
+  ('ES', 'regra', 'obrigatorio', 'Médios sempre ligados', 'Obrigatórios para motas, também de dia.', 'https://europa.eu/youreurope/citizens/travel/driving-abroad/road-rules-and-safety/spain/index_pt.htm', '2026-12-28', 5),
+  ('ES', 'regra', 'obrigatorio', 'Álcool: 0,5 g/l (0,25 mg/l ar)', '0,3 g/l nos 2 primeiros anos de carta e para profissionais. Zero para menores de 18 anos.', 'https://europa.eu/youreurope/citizens/travel/driving-abroad/road-rules-and-safety/spain/index_pt.htm', '2026-12-28', 6),
+  ('ES', 'regra', 'obrigatorio', 'Sem auriculares', 'Só são permitidos intercomunicadores sem fios, certificados ou homologados e integrados no capacete, para comunicar ou navegar.', 'https://www.boe.es/buscar/doc.php?id=BOE-A-2026-13889', '2026-12-28', 7),
+  ('ES', 'regra', 'obrigatorio', 'Berma só em troços sinalizados', 'As motas podem usar a berma direita com o trânsito parado, só onde estiver sinalizado, em fila e até 30 km/h.', 'https://www.boe.es/buscar/doc.php?id=BOE-A-2026-13889', '2026-12-28', 8),
+  ('ES', 'equipamento', 'recomendado', 'Luz V16', 'Obrigatória para automóveis. Nas motas não é, mas a DGT recomenda-a para sinalizar uma avaria.', 'https://www.interior.gob.es/opencms/es/detalle/articulo/DGT-recuerda-la-obligacion-de-disponer-de-la-baliza-V-16-para-senalizar-averias-y-accidentes-en-carretera/', '2026-12-28', 9),
+  ('FR', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro, homologado (ECE 22.05 ou 22.06) e apertado.', 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34168', '2026-12-28', 1),
+  ('FR', 'equipamento', 'obrigatorio', 'Refletores no capacete', 'O capacete tem de ter quatro elementos retrorrefletores.', 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34168', '2026-12-28', 2),
+  ('FR', 'equipamento', 'obrigatorio', 'Luvas de proteção', 'Condutor e passageiro, com marcação CE.', 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34168', '2026-12-28', 3),
+  ('FR', 'equipamento', 'obrigatorio', 'Colete refletor na mota', 'Contigo ou arrumado na mota. Veste-o se saíres da mota numa paragem de emergência.', 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34168', '2026-12-28', 4),
+  ('FR', 'regra', 'obrigatorio', 'Médios sempre ligados', 'Obrigatórios para as motas, também de dia.', 'https://www.securite-routiere.gouv.fr/actualites/lallumage-des-feux-de-croisement-le-jour-devient-obligatoire-pour-lensemble-des-deux', '2026-12-28', 5),
+  ('FR', 'regra', 'obrigatorio', 'Álcool: abaixo de 0,5 g/l', 'A partir de 0,2 g/l já é infração para quem tem carta há 3 anos ou menos.', 'https://www.securite-routiere.gouv.fr/sites/default/files/2026-02/dsr_livret_conduire_en_france_v240529.pdf', '2026-12-28', 6),
+  ('FR', 'regra', 'obrigatorio', 'Avisadores de radar proibidos', 'Inclui avisos em tempo real de radares fixos ou móveis. Desliga-os no GPS antes de entrar.', 'https://www.securite-routiere.gouv.fr/radars/radars-et-sanctions/avertisseurs-de-controle-radar', '2026-12-28', 7),
+  ('FR', 'regra', 'obrigatorio', 'Sem auriculares', 'É proibido qualquer aparelho no ouvido que emita som. Os sistemas integrados no capacete são permitidos.', 'https://www.securite-routiere.gouv.fr/chacun-son-mode-de-deplacement/a-moto/equipement-du-motard/equipements-de-communication-et-de', '2026-12-28', 8),
+  ('FR', 'regra', 'obrigatorio', 'Vinheta Crit’Air nas ZFE', 'Também se aplica a motas, nas zonas de baixas emissões. As restrições mudam de cidade para cidade. Pede-a só em certificat-air.gouv.fr.', 'https://www.service-public.gouv.fr/particuliers/vosdroits/F33371', '2026-12-28', 9),
+  ('FR', 'regra', 'obrigatorio', 'Entre filas: máximo 50 km/h', 'Só com trânsito denso, em vias com separador, duas ou mais faixas por sentido e limite de 70 a 130 km/h. Baixa para 30 km/h se uma das filas estiver parada.', 'https://www.service-public.gouv.fr/particuliers/actualites/A17992', '2026-12-28', 10),
+  ('AD', 'equipamento', 'obrigatorio', 'Capacete homologado', 'Condutor e passageiro, bem apertado (art. 70).', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', '2026-12-28', 1),
+  ('AD', 'equipamento', 'obrigatorio', 'Luvas de proteção', 'Condutor e passageiro, adaptadas à condução de motas (art. 70).', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', '2026-12-28', 2),
+  ('AD', 'regra', 'obrigatorio', 'Médios sempre ligados', 'Obrigatórios para motas, também de dia (art. 78).', 'https://www.mobilitat.ad/uploads/reglament_regim_sancionador_codi_circulacio_11_20210929115942_ca-ES.pdf', '2026-12-28', 3),
+  ('AD', 'regra', 'obrigatorio', 'Álcool: 0,5 g/l', 'Limite geral para condutores (art. 79).', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', '2026-12-28', 4),
+  ('AD', 'regra', 'obrigatorio', 'Sem auriculares', 'São permitidos intercomunicadores homologados nas motas (art. 4).', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', '2026-12-28', 5),
+  ('AD', 'regra', 'obrigatorio', 'Detetores de radar proibidos', 'Os avisos de localização de radares são permitidos (art. 4). Atenção: em França não são.', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', '2026-12-28', 6),
+  ('AD', 'regra', 'obrigatorio', 'Neve: equipamento de inverno', 'Com neve ou gelo na estrada é obrigatório equipamento especial. De 1 de novembro a 15 de maio, leva correntes, exceto com pneus de inverno ou M+S. A lei não refere exceção para motas (art. 72).', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', '2026-12-28', 7),
+  ('AD', 'regra', 'obrigatorio', 'Alfândega à saída', 'Limites por adulto na saída para Espanha: 900 € em compras, 300 cigarros, 1,5 l de bebidas acima de 22% e 10 l de combustível além do depósito.', 'https://sede.agenciatributaria.gob.es/Sede/ca_es/viajeros-trabajadores-desplazados-fronterizos/viajeros/franquicias-tabaco-alcohol-otras-mercancias.html', '2026-12-28', 8),
+  ('AD', 'equipamento', 'recomendado', 'Colete refletor na mota', 'A regra geral de o vestir na berma exclui as motas, mas a lei também o pede em caso de acidente. Leva um.', 'https://www.mobilitat.ad/uploads/llei_12_2021_13_maig_codi_11_20210929115147_ca-ES.pdf', null, 9);
 
 delete from routes where source = 'curada';
 with r as (

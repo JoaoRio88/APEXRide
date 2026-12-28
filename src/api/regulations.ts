@@ -23,7 +23,8 @@ export async function fetchRegulations(): Promise<CountryRegulation[] | null> {
   const { data, error } = await supabase.from('v_country_regulations').select('*').order('sort_order');
   if (error) throw error;
   const rows = (data ?? []) as Row[];
-  if (!rows.length) return null;
+  // Tabela vazia ou ainda com o rascunho antigo (nada verificado): ficam os textos da app.
+  if (!rows.some((r) => r.last_verified_at)) return null;
   const byCountry = new Map<CountryCode, CountryRegulation>();
   for (const r of rows) {
     let c = byCountry.get(r.country_code);
@@ -33,13 +34,11 @@ export async function fetchRegulations(): Promise<CountryRegulation[] | null> {
         name: r.country_name,
         flag: countryFlags[r.country_code] ?? '🏳️',
         emergencyNumber: r.emergency_number,
-        lastVerified: r.last_verified_at ?? 'rascunho — validar',
-        sourceUrl: r.source_url,
         items: [],
       };
       byCountry.set(r.country_code, c);
     }
-    c.items.push({ id: r.id, kind: r.kind, level: r.level, title: r.title, detail: r.detail });
+    c.items.push({ id: r.id, kind: r.kind, level: r.level, title: r.title, detail: r.detail, sourceUrl: r.source_url, lastVerified: r.last_verified_at });
   }
   return [...byCountry.values()];
 }
