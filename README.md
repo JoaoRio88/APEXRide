@@ -59,12 +59,12 @@ src/
   state/                    Estado global leve e localização
 supabase/
   migrations/               Esquema PostgreSQL + PostGIS + RLS + Storage
-  seed.sql                  Países, marcas, crachás, regulamentação (rascunho), N222
+  seed.sql                  Países, marcas, crachás, regulamentação, N222
 docs/ARQUITETURA.md         Decisões, offline-first e próximos passos
 ```
 
 ## Avisos importantes
 
-- **Regulamentação por país**: os textos em `src/data/mock/regulations.ts` e `supabase/seed.sql` são um rascunho. Cada item tem de ser validado na fonte oficial (ANSR, DGT, Sécurité Routière, Govern d'Andorra) antes de ir para produção.
+- **Regulamentação por país**: os textos estão em `src/data/mock/regulations.ts`, cada um com a fonte e a data em que foi verificado (`null` = por confirmar). As leis mudam: antes de alterar um texto, confirmar na fonte oficial e atualizar a data.
 - **Fronteiras**: os contornos em `src/data/mock/countries.ts` são grosseiros e servem só para a demonstração. Em produção usam-se polígonos Natural Earth/OSM (PostGIS online, GeoJSON simplificado offline).
 - **Aviso ao contacto**: gratuito. Se o contacto tiver a APEXRide ligada, recebe um push automático; senão, uma notificação local leva o motard a enviar a mensagem pronta pelo WhatsApp com um toque.

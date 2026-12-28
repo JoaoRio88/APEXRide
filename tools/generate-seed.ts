@@ -25,8 +25,8 @@ const brands = [...bikeBrands, 'Outra'];
 
 const out: string[] = [];
 out.push(`-- GERADO por tools/generate-seed.ts a partir de src/data/mock — não editar à mão.
--- Dados de arranque (desenvolvimento). A regulamentação está em rascunho:
--- last_verified_at fica a null até alguém validar cada item na fonte oficial.
+-- Dados de arranque (desenvolvimento). Na regulamentação,
+-- last_verified_at a null quer dizer que a regra está por confirmar na fonte oficial.
 -- Idempotente: pode ser corrido mais do que uma vez.
 `);
 
@@ -47,11 +47,11 @@ out.push(
 );
 
 out.push('delete from country_regulations;');
-out.push('insert into country_regulations (country_code, kind, level, title, detail, source_url, sort_order) values');
+out.push('insert into country_regulations (country_code, kind, level, title, detail, source_url, last_verified_at, sort_order) values');
 out.push(
   regulations
     .flatMap((r) =>
-      r.items.map((i, idx) => `  (${q(r.country)}, ${q(i.kind)}, ${q(i.level)}, ${q(i.title)}, ${q(i.detail)}, ${q(r.sourceUrl)}, ${idx + 1})`),
+      r.items.map((i, idx) => `  (${q(r.country)}, ${q(i.kind)}, ${q(i.level)}, ${q(i.title)}, ${q(i.detail)}, ${q(i.sourceUrl)}, ${q(i.lastVerified)}, ${idx + 1})`),
     )
     .join(',\n') + ';\n',
 );
