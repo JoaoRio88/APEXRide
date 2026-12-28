@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { startAccelerometer } from '@/platform/crashSensor';
+import { crashAlerts } from '@/api/crashRunner';
+import { startCrashSensors } from '@/platform/crashSensor';
 import { createCrashDetector } from '@/services/safety/crashDetector';
 
-/** Fases do alerta: a vigiar, contagem para cancelar (30 s) ou alerta já enviado. */
+/** Fases do alerta: a vigiar, contagem para cancelar (30 s) ou alerta entregue à fila de envio. */
 export type CrashPhase = { kind: 'parado' } | { kind: 'vigia' } | { kind: 'contagem'; deadline: number; test?: boolean } | { kind: 'enviado'; test?: boolean };
 
 export const COUNTDOWN_S = 30;
@@ -12,7 +13,10 @@ const KEY = 'apex.queda';
 let phase: CrashPhase = { kind: 'parado' };
 const listeners = new Set<(p: CrashPhase) => void>();
 const detector = createCrashDetector();
-let stopSensor: (() => void) | null = null;
+let stopSensors: (() => void) | null = null;
+/** Muda a cada arranque ou paragem, para descartar sensores que só ligaram depois de já não serem precisos. */
+let session = 0;
+let running = false;
 let owners = 0;
 
 function set(p: CrashPhase) {
@@ -36,28 +40,56 @@ export function simulateCrash() {
   set({ kind: 'contagem', deadline: Date.now() + COUNTDOWN_S * 1000, test: true });
 }
 
-/** "Estou bem": cancela e volta a vigiar. */
+/** "Estou bem": cancela (também um alerta ainda por enviar) e volta a vigiar. */
 export function dismissCrash() {
   detector.reset();
+  crashAlerts.cancel();
   set(owners > 0 ? { kind: 'vigia' } : { kind: 'parado' });
 }
 
-export function markCrashSent(test = false) {
+/** Fim da contagem ou "Pedir ajuda já". Num teste não envia nada. */
+export function confirmCrash() {
+  if (phase.kind !== 'contagem') return;
+  const { test } = phase;
   set({ kind: 'enviado', test });
+  if (!test) crashAlerts.start();
+}
+
+/** No arranque: retoma um alerta que ficou por enviar quando a app fechou. */
+export async function resumePendingCrash() {
+  if ((await crashAlerts.resume()) && phase.kind !== 'contagem') set({ kind: 'enviado' });
 }
 
 async function start() {
-  if (stopSensor) return;
-  stopSensor = await startAccelerometer((s) => {
-    if (phase.kind !== 'vigia') return;
-    if (detector.push(s) === 'queda') set({ kind: 'contagem', deadline: Date.now() + COUNTDOWN_S * 1000 });
+  if (running) return;
+  running = true;
+  const id = ++session;
+  const watching = () => phase.kind === 'vigia';
+  const stopAll = await startCrashSensors({
+    onAcceleration: (s) => {
+      if (watching() && detector.push(s) === 'queda') set({ kind: 'contagem', deadline: Date.now() + COUNTDOWN_S * 1000 });
+    },
+    onRotation: (s) => {
+      if (watching()) detector.pushRotation(s);
+    },
+    onSpeed: (t, kmh) => {
+      if (watching()) detector.pushSpeed(t, kmh);
+    },
   });
-  if (stopSensor && phase.kind === 'parado') set({ kind: 'vigia' });
+  if (id !== session) {
+    stopAll?.();
+    return;
+  }
+  stopSensors = stopAll;
+  if (!stopAll) running = false;
+  else if (phase.kind === 'parado') set({ kind: 'vigia' });
 }
 
 function stop() {
-  stopSensor?.();
-  stopSensor = null;
+  session += 1;
+  running = false;
+  stopSensors?.();
+  stopSensors = null;
   detector.reset();
   if (phase.kind === 'vigia') set({ kind: 'parado' });
 }

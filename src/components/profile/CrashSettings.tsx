@@ -13,13 +13,15 @@ export function CrashSettings() {
   return (
     <>
       <AppText color="textSecondary">
-        Durante uma viagem ou a gravar uma volta, a app vigia o acelerómetro. Se houver um impacto forte e o telemóvel ficar
-        parado, mostra 30 segundos para dizeres "Estou bem". Se não responderes, avisa o teu contacto de confiança com a
-        localização.
+        Durante uma viagem ou a gravar uma volta, a app vigia as pancadas, a rotação do telemóvel e a velocidade. Se
+        parecer uma queda e o telemóvel ficar parado, toca um alarme e dá-te 30 segundos para dizeres "Estou bem". Se não
+        responderes, avisa o teu contacto de confiança com a localização. Sem rede, continua a tentar enquanto a app
+        estiver aberta.
       </AppText>
       <AppText variant="caption" color="warning">
         Só funciona com a app aberta no ecrã (por exemplo, no suporte do guiador). Com o ecrã bloqueado ou noutra app, o
-        Android desliga o acelerómetro. O aviso automático só chega se o contacto tiver a APEXRide ligada; senão, o botão do
+        Android desliga os sensores. Pode falhar quedas, sobretudo com a mota já parada, e pode dar falsos alarmes: não
+        substitui o 112. O alarme toca com o volume de multimédia do telemóvel. O aviso automático só chega se o contacto tiver a APEXRide ligada; senão, o botão do
         WhatsApp e o 112 ficam à mão.
       </AppText>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touch.glove }}>

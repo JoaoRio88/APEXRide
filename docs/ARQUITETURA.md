@@ -71,6 +71,17 @@ ogr2ogr -f PostgreSQL "PG:$DATABASE_URL" ne_10m_admin_0_countries.shp \
 
 Decisão: tudo gratuito. Sem SMS nem WhatsApp Business API (exigem fornecedor pago). Push só funciona com o `projectId` do EAS (`npx eas-cli init`) e numa development/production build.
 
+## Deteção de queda
+
+- `platform/crashSensor.ts` lê o acelerómetro (até 50/s), o giroscópio (até 25/s) e o GPS (1/s, mesmo parado). `services/safety/crashDetector.ts` (puro e testado) decide.
+- Só há alerta se o telemóvel ficar parado 6 s depois da pancada, e num destes casos:
+  - **Impacto forte**: ≥4 g, com rotação ≥2 rad/s ou telemóvel deitado (≥45°), e ≥20 km/h nos 20 s anteriores.
+  - **Queda lenta**: ≥2,5 g, com rotação e telemóvel deitado, e ≥10 km/h nos 8 s anteriores.
+- Sem giroscópio ou sem GPS, a condição respetiva não se aplica ao impacto forte; a queda lenta precisa dos dois.
+- Os limiares são **pontos de partida sem validação em estrada**. Limite conhecido: com GPS, uma pancada sofrida com a mota parada há mais de 20 s não dispara.
+- O alerta passa por `services/safety/alertQueue.ts`: fica guardado no telemóvel e repete (5, 10, 20, 40 s e depois a cada minuto) até o servidor responder, ser cancelado ou passarem 2 h. Antes de repetir, consulta `crash_alerts` para não avisar duas vezes.
+- **Só com a app no ecrã**: o `expo-sensors` desliga os sensores em `OnActivityEntersBackground`. Funcionar com o ecrã desligado exige um módulo nativo próprio (serviço em primeiro plano a ler os sensores, com wake lock) e um APK novo.
+
 ## Próximos passos
 
 1. Criar o projeto Supabase, aplicar a migração e ligar Auth (Apple/Google/e-mail).

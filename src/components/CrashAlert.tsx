@@ -1,105 +1,118 @@
-import * as Location from 'expo-location';
-import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, Vibration, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, StyleSheet, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CrashAlertStatus, sendCrashAlert } from '@/api/crash';
+import { crashAlerts } from '@/api/crashRunner';
 import { AppText, GloveButton } from '@/components/ui';
+import { startAlarm, stopAlarm } from '@/platform/alarm';
+import { crashPlace } from '@/platform/crashSensor';
 import { openManualNotice } from '@/platform/messaging';
-import { dismissCrash, markCrashSent, useCrashPhase } from '@/state/crashWatch';
+import type { AlertStatus, AlertView, Place } from '@/services/safety/alertQueue';
+import { confirmCrash, dismissCrash, resumePendingCrash, useCrashPhase } from '@/state/crashWatch';
 import { useAppState } from '@/state/AppState';
 import { colors, spacing } from '@/theme';
 
-const statusText: Record<CrashAlertStatus, string> = {
-  enviado: 'O teu contacto de confiança recebeu um alerta na app com a tua localização.',
+const statusText: Record<AlertStatus, string> = {
+  a_enviar: 'A enviar o alerta…',
+  enviado: 'Alerta enviado ao teu contacto de confiança, com a tua localização.',
   sem_app: 'O teu contacto não tem a APEXRide ligada: envia a localização pelo WhatsApp ou liga para o 112.',
   sem_contacto: 'Não tens contacto de confiança com avisos autorizados. Liga para o 112 se precisares.',
-  sem_rede: 'Sem rede para enviar o alerta. Tenta o WhatsApp ou liga para o 112.',
+  sem_rede: 'O alerta ainda não saiu. A app continua a tentar enquanto estiver aberta. Se precisares de ajuda, liga já para o 112.',
+  sem_local: 'Ainda não há localização para enviar. A app continua a tentar enquanto estiver aberta. Se precisares de ajuda, liga já para o 112.',
+  limite: 'Já enviaste vários alertas nos últimos minutos e este não saiu. Liga para o 112 ou usa o WhatsApp.',
+  demo: 'Modo de demonstração: não foi enviado nada. Liga para o 112 se precisares.',
+  caducado: 'Não foi possível enviar o alerta e a localização já é antiga. Liga para o 112 se precisares.',
 };
 
-async function hereNow(): Promise<{ lon: number; lat: number } | null> {
-  try {
-    const last = await Location.getLastKnownPositionAsync();
-    const pos = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
-    return { lon: pos.coords.longitude, lat: pos.coords.latitude };
-  } catch {
-    return null;
-  }
+/** Mantém o ecrã ligado: com ele apagado, o Android pode travar as novas tentativas. */
+function KeepAwake() {
+  useKeepAwake();
+  return null;
 }
 
 /**
- * Ecrã de possível queda: 30 s para dizer "Estou bem"; depois avisa o contacto
- * de confiança com a localização. Fica por cima de tudo.
+ * Ecrã de possível queda: 30 s, com som e vibração, para dizer "Estou bem";
+ * depois avisa o contacto de confiança com a localização. Fica por cima de tudo.
  */
 export function CrashAlert() {
   const phase = useCrashPhase();
   const { state } = useAppState();
   const [left, setLeft] = useState(30);
-  const [status, setStatus] = useState<CrashAlertStatus | null>(null);
-  const [where, setWhere] = useState<{ lon: number; lat: number } | null>(null);
-  const sending = useRef(false);
+  const [alert, setAlert] = useState<AlertView | null>(crashAlerts.view);
+  const [testPlace, setTestPlace] = useState<Place | null>(null);
 
-  const send = async () => {
-    if (sending.current) return;
-    sending.current = true;
-    Vibration.cancel();
-    const test = phase.kind === 'contagem' && !!phase.test;
-    const pos = await hereNow();
-    setWhere(pos);
-    if (test) setStatus(null);
-    else setStatus(pos ? await sendCrashAlert(pos.lon, pos.lat) : 'sem_rede');
-    markCrashSent(test);
-    sending.current = false;
-  };
+  useEffect(() => {
+    const off = crashAlerts.subscribe(setAlert);
+    resumePendingCrash();
+    // De volta à app: tenta logo, sem esperar pela próxima tentativa agendada.
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') crashAlerts.flush();
+    });
+    return () => {
+      off();
+      sub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (phase.kind !== 'contagem') return;
-    setStatus(null);
     Vibration.vibrate([0, 700, 300], true);
+    startAlarm();
     const tick = () => {
       const s = Math.max(0, Math.ceil((phase.deadline - Date.now()) / 1000));
       setLeft(s);
-      if (s === 0) send();
+      if (s === 0) confirmCrash();
     };
     tick();
     const id = setInterval(tick, 250);
     return () => {
       clearInterval(id);
       Vibration.cancel();
+      stopAlarm();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+
+  const testing = phase.kind === 'enviado' && !!phase.test;
+  useEffect(() => {
+    if (testing) crashPlace().then(setTestPlace);
+  }, [testing]);
 
   if (phase.kind !== 'contagem' && phase.kind !== 'enviado') return null;
 
   const contact = state.contact;
+  const where = testing ? testPlace : (alert?.place ?? null);
   const mapUrl = where ? `https://www.google.com/maps?q=${where.lat.toFixed(5)},${where.lon.toFixed(5)}` : null;
 
   return (
     <View style={[styles.root, phase.kind === 'contagem' ? styles.alarm : null]} accessibilityViewIsModal>
+      <KeepAwake />
       <SafeAreaView style={styles.inner}>
         {phase.kind === 'contagem' ? (
           <>
             <AppText style={styles.title}>{phase.test ? 'Teste: caíste?' : 'Caíste?'}</AppText>
-            <AppText style={styles.sub}>Detetámos um impacto e o telemóvel ficou parado.</AppText>
+            <AppText style={styles.sub}>Detetámos uma pancada e o telemóvel ficou parado.</AppText>
             <AppText style={styles.count} accessibilityLiveRegion="assertive">
               {left}
             </AppText>
             <AppText style={styles.sub}>Se não responderes, avisamos o teu contacto de confiança com a tua localização.</AppText>
             <View style={{ gap: spacing.md, alignSelf: 'stretch' }}>
               <GloveButton label="Estou bem" icon="checkmark-circle" variant="success" size="hero" onPress={dismissCrash} />
-              <GloveButton label="Pedir ajuda já" icon="alert-circle" variant="danger" onPress={send} />
+              <GloveButton label="Pedir ajuda já" icon="alert-circle" variant="danger" onPress={confirmCrash} />
             </View>
           </>
         ) : (
           <>
             <AppText variant="h1">Alerta de queda</AppText>
             <AppText color="textSecondary" style={{ textAlign: 'center' }}>
-              {phase.kind === 'enviado' && phase.test
+              {testing
                 ? 'Era só um teste: não foi enviado nada. Numa queda a sério, o teu contacto recebia agora a tua localização.'
-                : status
-                  ? statusText[status]
-                  : 'A enviar…'}
+                : statusText[alert?.status ?? 'a_enviar']}
             </AppText>
+            {!testing && alert && alert.attempts > 0 && (alert.status === 'sem_rede' || alert.status === 'sem_local') ? (
+              <AppText variant="caption" color="warning" accessibilityLiveRegion="polite">
+                Tentativas: {alert.attempts}
+              </AppText>
+            ) : null}
             <View style={{ gap: spacing.md, alignSelf: 'stretch' }}>
               {contact?.phone && mapUrl ? (
                 <GloveButton
